@@ -927,6 +927,19 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
     menu->addAction("Set filters",
                     h->getDisplaySequence(HotkeyCategory::Split, "pickFilters"),
                     this->split_, &Split::setFiltersDialog);
+    // The Twitch channels you follow, live ones first. In every split, and from
+    // popups it opens over the main window
+    menu->addAction(
+        "Followed channels",
+        h->getDisplaySequence(HotkeyCategory::Window, "openFollowedChannels"),
+        this, [this] {
+            auto *window = dynamic_cast<Window *>(this->window());
+            if (window == nullptr)
+            {
+                window = &getApp()->getWindows()->getMainWindow();
+            }
+            window->showFollowedChannels();
+        });
     menu->addSeparator();
 
     auto selected = this->split_->getSelectedChannel();
