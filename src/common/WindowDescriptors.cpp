@@ -13,6 +13,7 @@
 #include "providers/tiktok/TikTokChatServer.hpp"
 #include "providers/twitch/ActivityChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
+#include "providers/x/XChannel.hpp"
 #include "providers/youtube/YouTubeChatServer.hpp"
 #include "util/Backup.hpp"
 #include "util/Expected.hpp"
@@ -283,6 +284,8 @@ IndirectChannel SplitDescriptor::decodeChannel() const
                 this->channelName_);
         case Channel::Type::Bilibili:
             return BilibiliChannel::getOrCreate(this->channelName_);
+        case Channel::Type::X:
+            return XChannel::getOrCreate(this->channelName_);
         case Channel::Type::Multi: {
             QVarLengthArray<MultiChannel::Spec, 4> specs;
             for (const auto &child : this->children)

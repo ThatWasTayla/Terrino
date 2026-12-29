@@ -67,6 +67,8 @@ public:
         YouTube,
         TikTok,
         Bilibili,
+        /// An X (Twitter) live broadcast's chat
+        X,
         /// A channel's activity feed or mod actions, shown on their own
         ChannelEvents,
     };
@@ -263,6 +265,8 @@ constexpr magic_enum::customize::customize_t
             return "tiktok";
         case Type::Bilibili:
             return "bilibili";
+        case Type::X:
+            return "x";
         case Type::ChannelEvents:
             return "channelEvents";
 

@@ -33,6 +33,8 @@ enum class MessagePlatform : uint8_t {
     YouTube,
     TikTok,
     Bilibili,
+    /// X (Twitter) live broadcasts
+    X,
 };
 
 struct Message;

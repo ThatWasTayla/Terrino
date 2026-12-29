@@ -1779,6 +1779,8 @@ void TextElement::addWordsToContainer(const QStringList &words,
                 case MessagePlatform::Bilibili:
                     emote = getBilibiliBadge();
                     break;
+                case MessagePlatform::X:
+                    break;
             }
         }
 

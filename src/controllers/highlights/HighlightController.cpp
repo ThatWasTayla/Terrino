@@ -797,6 +797,8 @@ bool HighlightController::isOwnMessage(MessagePlatform platform,
             self = BilibiliChannel::loggedInUid() != 0 &&
                    senderID == QString::number(BilibiliChannel::loggedInUid());
             break;
+        case MessagePlatform::X:
+            break;
     }
     return self;
 }

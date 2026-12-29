@@ -954,7 +954,7 @@ bool isAutoTranslatableChannel(const ChannelPtr &channel)
     const auto type = channel->getType();
     return type == Channel::Type::Twitch || type == Channel::Type::Kick ||
            type == Channel::Type::YouTube || type == Channel::Type::TikTok ||
-           type == Channel::Type::Bilibili;
+           type == Channel::Type::Bilibili || type == Channel::Type::X;
 }
 
 bool isAutoTranslatableMessage(const MessagePtr &message)
@@ -1007,6 +1007,8 @@ bool isAutoTranslatableMessage(const MessagePtr &message)
             {
                 return false;
             }
+            break;
+        case MessagePlatform::X:
             break;
     }
 
@@ -7329,7 +7331,9 @@ void ChannelView::mouseReleaseEvent(QMouseEvent *event)
             {
                 const auto &usernameLink = hoverLayoutElement->getLink();
                 if (layout->getMessage()->platform == MessagePlatform::TikTok ||
-                    layout->getMessage()->platform == MessagePlatform::Bilibili)
+                    layout->getMessage()->platform ==
+                        MessagePlatform::Bilibili ||
+                    layout->getMessage()->platform == MessagePlatform::X)
                 {
                     this->handleLinkClick(event, usernameLink, layout.get());
                     return;
@@ -9042,6 +9046,11 @@ void ChannelView::handleLinkClick(QMouseEvent *event, const Link &link,
             {
                 searchName = searchName.sliced(sizeof(":bilibili:") - 1);
                 searchPlatform = MessagePlatform::Bilibili;
+            }
+            else if (link.value.startsWith(u":x:"))
+            {
+                searchName = searchName.sliced(sizeof(":x:") - 1);
+                searchPlatform = MessagePlatform::X;
             }
 
             const auto caseSensitivity =

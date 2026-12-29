@@ -30,6 +30,7 @@
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "providers/twitch/TwitchUser.hpp"
 #include "providers/twitch/TwitchUsers.hpp"
+#include "providers/x/XChannel.hpp"
 #include "providers/youtube/YouTubeChannel.hpp"
 #include "singletons/Fonts.hpp"
 #include "singletons/Settings.hpp"
@@ -1221,8 +1222,17 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
         }
     }
 
+    if (selected->getType() == Channel::Type::X)
+    {
+        menu->addAction(
+            OPEN_IN_BROWSER,
+            h->getDisplaySequence(HotkeyCategory::Split, "openInBrowser"),
+            this->split_, &Split::openInBrowser);
+    }
+
     if ((twitchChannel || kickChannel || youtubeChannel ||
          selected->isTikTokChannel() ||
+         selected->getType() == Channel::Type::X ||
          selected->getType() == Channel::Type::Bilibili) &&
         !selected->isEmpty())
     {
@@ -1681,6 +1691,13 @@ void SplitHeader::handleChannelChanged()
                 });
             this->channelConnections_.managedConnect(
                 youtubeChannel->liveStatusChanged, [this] {
+                    this->updateChannelText();
+                });
+        }
+        else if (auto *xChannel = dynamic_cast<XChannel *>(selected.get()))
+        {
+            this->channelConnections_.managedConnect(
+                xChannel->streamDataChanged, [this] {
                     this->updateChannelText();
                 });
         }
@@ -2430,6 +2447,33 @@ void SplitHeader::updateChannelText()
         }
     }
 
+    else if (auto *x = dynamic_cast<XChannel *>(selectedChannel.get()))
+    {
+        using namespace Qt::Literals::StringLiterals;
+        const auto &info = x->streamInfo();
+        this->isLive_ = x->isLive();
+        QString details = this->isLive_ ? u"Live on X"_s : u"Offline"_s;
+        if (this->isLive_)
+        {
+            title += u" (live)"_s;
+            if (info.viewers >= 0)
+            {
+                details +=
+                    u"<br>"_s + localizeNumbers(info.viewers) + u" viewers"_s;
+                if (getSettings()->headerViewerCount)
+                {
+                    title += u" - "_s + localizeNumbers(info.viewers);
+                }
+            }
+            if (getSettings()->headerStreamTitle && !info.title.isEmpty())
+            {
+                title += u" - "_s + info.title.simplified();
+            }
+        }
+        this->tooltipText_ = u"<p style=\"text-align: center;\">"_s +
+                             info.title.toHtmlEscaped() + u"<br>"_s + details +
+                             u"</p>"_s;
+    }
     else if (auto *bilibili =
                  dynamic_cast<BilibiliChannel *>(selectedChannel.get()))
     {

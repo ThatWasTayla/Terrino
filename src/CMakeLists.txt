@@ -732,6 +732,9 @@ set(SOURCE_FILES
         providers/twitch/api/Helix.cpp
         providers/twitch/api/Helix.hpp
 
+        providers/x/XChannel.cpp
+        providers/x/XChannel.hpp
+
         providers/youtube/YouTubeAccount.cpp
         providers/youtube/YouTubeAccount.hpp
         providers/youtube/YouTubeAccountManager.cpp

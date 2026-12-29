@@ -1436,6 +1436,11 @@ bool checkUsercardMessage(const QString &userName, const QString &userID,
     {
         return false;
     }
+    if (message->platform == MessagePlatform::X)
+    {
+        // X users have no usercard
+        return false;
+    }
     if ((message->platform == MessagePlatform::Bilibili) !=
         (platform == MessagePlatform::Bilibili))
     {

@@ -429,6 +429,8 @@ Split::Split(QWidget *parent)
                         message->userID ==
                             QString::number(BilibiliChannel::loggedInUid());
                     break;
+                case MessagePlatform::X:
+                    break;
             }
 
             if (isSelf)
@@ -2123,6 +2125,12 @@ void Split::updateInputPlaceholder()
         return;
     }
 
+    if (channel->getType() == Channel::Type::X)
+    {
+        this->input_->ui_.textEdit->setPlaceholderText("X chat is read only");
+        return;
+    }
+
     if (channel->getType() == Channel::Type::Bilibili)
     {
         this->input_->ui_.textEdit->setPlaceholderText(
@@ -3323,6 +3331,13 @@ void Split::openInBrowser()
     if (auto *tiktok = dynamic_cast<TikTokChannel *>(channel.get()))
     {
         QDesktopServices::openUrl(tiktok->browserUrl());
+        return;
+    }
+
+    if (channel->getType() == Channel::Type::X)
+    {
+        QDesktopServices::openUrl(
+            QUrl("https://x.com/i/broadcasts/" + channel->getName()));
         return;
     }
 

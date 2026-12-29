@@ -46,6 +46,8 @@ QString hiddenUserPlatformName(HiddenUserPlatform platform)
             return QStringLiteral("TikTok");
         case HiddenUserPlatform::Bilibili:
             return QStringLiteral("Bilibili");
+        case HiddenUserPlatform::X:
+            return QStringLiteral("X");
     }
     return QStringLiteral("Twitch");
 }
@@ -64,6 +66,10 @@ HiddenUserPlatform hiddenUserPlatformFromKey(const QString &key)
     if (key.compare(QStringLiteral("bilibili"), Qt::CaseInsensitive) == 0)
     {
         return HiddenUserPlatform::Bilibili;
+    }
+    if (key.compare(QStringLiteral("x"), Qt::CaseInsensitive) == 0)
+    {
+        return HiddenUserPlatform::X;
     }
     if (key.compare(QStringLiteral("kick"), Qt::CaseInsensitive) == 0)
     {

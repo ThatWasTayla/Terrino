@@ -135,6 +135,10 @@ std::optional<HiddenUserPlatform> hiddenUserPlatformForChannel(
     {
         return HiddenUserPlatform::Bilibili;
     }
+    if (effectiveChannel->getType() == Channel::Type::X)
+    {
+        return HiddenUserPlatform::X;
+    }
     if (effectiveChannel->isTwitchChannel())
     {
         return HiddenUserPlatform::Twitch;
@@ -201,6 +205,9 @@ bool hiddenCommandTargetsCurrentAccount(HiddenUserPlatform platform,
         case HiddenUserPlatform::Bilibili:
             return BilibiliChannel::loggedInUid() != 0 &&
                    matches(QString::number(BilibiliChannel::loggedInUid()));
+        case HiddenUserPlatform::X:
+            // You can't log in to X here
+            return false;
     }
     return false;
 }

@@ -14,7 +14,7 @@ namespace {
 
 using namespace chatterino;
 
-constexpr std::size_t PLATFORM_COUNT = 5;
+constexpr std::size_t PLATFORM_COUNT = 6;
 
 std::size_t platformIndex(HiddenUserPlatform platform)
 {
@@ -86,6 +86,8 @@ HiddenUserPlatform hiddenUserPlatform(MessagePlatform platform)
             return HiddenUserPlatform::TikTok;
         case MessagePlatform::Bilibili:
             return HiddenUserPlatform::Bilibili;
+        case MessagePlatform::X:
+            return HiddenUserPlatform::X;
         case MessagePlatform::AnyOrTwitch:
             return HiddenUserPlatform::Twitch;
     }
