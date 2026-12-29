@@ -30,6 +30,9 @@ protected:
     void enableResize(QSizeSetting &setting, QSize defaultSize = {},
                       bool rememberSize = true,
                       ResizeMode resizeMode = ResizeMode::Setting);
+    /// How small the popup may be made, unscaled. Without it, that is its
+    /// default size.
+    void setMinimumPopupSize(QSize size);
     bool hasCustomSize() const;
     QSize preferredSize(QSize fallback) const;
     void applyPopupSize(QSize suggestedSize, QSize minimumSize = {});
@@ -59,6 +62,7 @@ private:
     QSizeSetting *sizeSetting_ = nullptr;
     QWidget *sizeGrip_ = nullptr;
     QSize customSize_;
+    QSize minimumPopupSize_;
     bool resizing_ = false;
     bool applyingSize_ = false;
     bool sizeDirty_ = false;

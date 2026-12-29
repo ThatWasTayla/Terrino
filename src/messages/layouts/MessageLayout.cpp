@@ -347,7 +347,9 @@ void MessageLayout::actuallyLayout(const MessageLayoutContext &ctx)
     }
 
     bool hideModerated = getSettings()->hideModerated;
-    bool hideModerationActions = getSettings()->hideModerationActions;
+    // The setting is for chat, not the mod actions window
+    bool hideModerationActions = getSettings()->hideModerationActions &&
+                                 this->message_->cardLabel.isEmpty();
     bool hideBlockedTermAutomodMessages =
         getSettings()->showBlockedTermAutomodMessages.getEnum() ==
         ShowModerationState::Never;
@@ -581,13 +583,25 @@ bool MessageLayout::isHidden() const
            (flags.has(MessageFlag::RestrictedMessage) &&
             streamerMode->shouldHideRestrictedUsers()) ||
            (flags.has(MessageFlag::ModerationAction) &&
-            (settings->hideModerationActions ||
+            ((settings->hideModerationActions &&
+              this->message_->cardLabel.isEmpty()) ||
              streamerMode->shouldHideModActions()));
 }
 
 void MessageLayout::addLabels(MessageLayoutContainer &container) const
 {
     const auto &flags = this->message_->flags;
+    if (!this->message_->cardLabel.isEmpty())
+    {
+        // Activity and mod actions cards have their category on top instead
+        container.addElement(new MessageLabelLayoutElement(
+            this->message_->cardLabel, this->message_->cardColor,
+            getApp()->getFonts()->getFont(FontStyle::ChatMediumBold,
+                                          this->scale_ * 0.85F),
+            this->scale_));
+        container.breakLine();
+        return;
+    }
     if (!getSettings()->showMessageLabels ||
         this->message_->loginName.isEmpty() ||
         flags.hasAny({MessageFlag::System, MessageFlag::Timeout,
@@ -891,7 +905,7 @@ MessagePaintResult MessageLayout::paint(const MessagePaintContext &ctx)
     // The other highlight styles have their own border or strip
     if (ctx.preferences.showHighlights && !ctx.isMentions &&
         ctx.preferences.highlightStyle == MessageHighlightStyle::Fill &&
-        !this->showsMessageEffect_ &&
+        !this->showsMessageEffect_ && this->message_->cardLabel.isEmpty() &&
         ((this->message_->flags.has(MessageFlag::RedeemedChannelPointReward) &&
           !this->message_->usesTwitchGigantifyPresentation()) ||
          this->message_->flags.has(MessageFlag::RedeemedHighlight)) &&
@@ -1193,8 +1207,9 @@ void MessageLayout::updateBuffer(QPixmap *buffer,
         }
     }
 
-    // A message effect replaces the highlight
-    if (this->showsMessageEffect_)
+    // A message effect or card replaces the highlight
+    const bool isCard = !this->message_->cardLabel.isEmpty();
+    if (this->showsMessageEffect_ || isCard)
     {
         highlightAccent.reset();
         backgroundColor = unhighlightedBackground;
@@ -1221,6 +1236,30 @@ void MessageLayout::updateBuffer(QPixmap *buffer,
     }
 
     painter.fillRect(buffer->rect(), backgroundColor);
+    if (isCard)
+    {
+        // Slightly raised and rounded, with a stripe in the category's color
+        const qreal scale = this->scale_;
+        const QRectF bounds(QPointF(), buffer->deviceIndependentSize());
+        const QRectF card = bounds.adjusted(3.0 * scale, 2.0 * scale,
+                                            -3.0 * scale, -2.0 * scale);
+        const bool dark = backgroundColor.lightnessF() < 0.5;
+        QColor raised = dark ? QColor(Qt::white) : QColor(Qt::black);
+        raised.setAlphaF(dark ? 0.06F : 0.04F);
+        QColor stripe = this->message_->cardColor;
+        stripe.setAlpha(255);
+
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        QPainterPath shape;
+        shape.addRoundedRect(card, 6.0 * scale, 6.0 * scale);
+        painter.fillPath(shape, raised);
+        painter.setClipPath(shape);
+        painter.fillRect(
+            QRectF(card.left(), card.top(), 3.0 * scale, card.height()),
+            stripe);
+        painter.restore();
+    }
     if (drawHighlightBorder)
     {
         QColor accent = *highlightAccent;

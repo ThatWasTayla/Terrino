@@ -14,6 +14,7 @@
 #include "singletons/Logging.hpp"
 #include "singletons/Settings.hpp"
 #include "util/ChannelHelpers.hpp"
+#include "util/ModActionHistory.hpp"
 
 namespace {
 
@@ -173,6 +174,14 @@ void Channel::addMessage(MessagePtr message, MessageContext context,
                                                   this->getCurrentStreamID());
             this->anythingLogged_ = true;
         }
+    }
+
+    // From Chillerino: saved for the mod actions window
+    if (context == MessageContext::Original &&
+        modhistory::isModAction(*message) &&
+        !message->flags.has(MessageFlag::DoNotLog))
+    {
+        modhistory::record(*this, message);
     }
 
     if (this->messages_.pushBack(message, deleted))
@@ -509,7 +518,8 @@ bool Channel::isWritable() const
     using Type = Channel::Type;
     auto type = this->getType();
     return type != Type::TwitchMentions && type != Type::TwitchLive &&
-           type != Type::TwitchAutomod && type != Type::TwitchActivity;
+           type != Type::TwitchAutomod && type != Type::TwitchActivity &&
+           type != Type::ChannelEvents;
 }
 
 void Channel::sendMessage(const QString &message)

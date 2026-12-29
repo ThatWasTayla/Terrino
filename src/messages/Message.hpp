@@ -37,6 +37,28 @@ enum class MessagePlatform : uint8_t {
 struct Message;
 using MessagePtr = std::shared_ptr<const Message>;
 using MessagePtrMut = std::shared_ptr<Message>;
+
+/// The kinds of mod actions Twitch's mod actions feed can filter
+enum class ModActionKind : uint8_t {
+    None = 0,
+    ChatWarning,
+    MessageDeletion,
+    AutoModLevel,
+    Terms,
+    Shoutout,
+    SuspiciousUser,
+    Roles,
+    GuestStar,
+    BanUnban,
+    Raid,
+    ModVip,
+    TimeoutUntimeout,
+    ChatMode,
+    UnbanRequest,
+    ClearChat,
+    AutoMod,
+};
+
 struct Message {
     Message();
     ~Message();
@@ -132,6 +154,23 @@ struct Message {
     /// Twitch's bits message effect: "simmer" (Emote Party),
     /// "rainbow-eclipse" or "cosmic-abyss"
     QString messageEffect;
+    /// Which kind of mod action this is, so the mod actions window can filter
+    /// it like Twitch
+    ModActionKind modAction = ModActionKind::None;
+    /// Login of the user a mod action was taken on
+    QString modActionTarget;
+    /// The exact mod action ("ban", "unban", "timeout", "untimeout", "delete",
+    /// "warn", "vip", "unvip", "mod", "unmod", "raid", "unraid", "chat_mode",
+    /// "terms", "clear", "approve_unban_request", "deny_unban_request",
+    /// "unban_request", "shoutout", "suspicious_user")
+    QString modActionName;
+    /// Twitch's notice type (IRC msg-id, e.g. "charitydonation")
+    QString noticeType;
+    /// The bulk gift ("gift bomb") an individual gifted sub belongs to
+    QString communityGiftId;
+    /// Shown as a card with this label (activity and mod actions windows)
+    QString cardLabel;
+    QColor cardColor;
     uint32_t bits{0};
     HelixAnnouncementColor announcementColor{HelixAnnouncementColor::Primary};
 

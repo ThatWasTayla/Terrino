@@ -49,6 +49,7 @@
 #include "util/MultiChannel.hpp"
 #include "widgets/buttons/LabelButton.hpp"
 #include "widgets/buttons/SvgButton.hpp"
+#include "widgets/dialogs/ChannelEventsPopup.hpp"
 #include "widgets/dialogs/EmotePopup.hpp"
 #include "widgets/dialogs/PollDialog.hpp"
 #include "widgets/dialogs/PredictionDialog.hpp"
@@ -1138,6 +1139,18 @@ SplitInput::SplitInput(QWidget *parent, Split *_chatWidget,
                     this->split_->getSelectedChannel().get()));
         },
         this->managedConnections_);
+    getSettings()->showActivityPopupButton.connect(
+        [this](const auto &, auto) {
+            this->bindChannelPoints(dynamic_cast<TwitchChannel *>(
+                this->split_->getSelectedChannel().get()));
+        },
+        this->managedConnections_);
+    getSettings()->showModActionsPopupButton.connect(
+        [this](const auto &, auto) {
+            this->bindChannelPoints(dynamic_cast<TwitchChannel *>(
+                this->split_->getSelectedChannel().get()));
+        },
+        this->managedConnections_);
     getSettings()->enableChannelPointsDisplay.connect(
         [this](const auto &, auto) {
             this->bindChannelPoints(
@@ -2125,6 +2138,26 @@ void SplitInput::initLayout()
         this->ui_.pollButton->setToolTip("Open poll");
         this->ui_.pollButton->hide();
 
+        this->ui_.activityPopupButton = new SvgButton(
+            {
+                .dark = ":/buttons/activity-darkMode.svg",
+                .light = ":/buttons/activity-lightMode.svg",
+            },
+            nullptr, QSize{3, 3});
+        this->ui_.activityPopupButton->setToolTip(
+            "Open the activity feed in its own window");
+        this->ui_.activityPopupButton->hide();
+
+        this->ui_.modActionsPopupButton = new SvgButton(
+            {
+                .dark = ":/buttons/modActions-darkMode.svg",
+                .light = ":/buttons/modActions-lightMode.svg",
+            },
+            nullptr, QSize{3, 3});
+        this->ui_.modActionsPopupButton->setToolTip(
+            "Open mod actions in their own window");
+        this->ui_.modActionsPopupButton->hide();
+
         this->ui_.outgoingTranslateButton = new SvgButton(
             {
                 .dark = ":/buttons/translate-darkMode.svg",
@@ -2172,6 +2205,10 @@ void SplitInput::initLayout()
         buttonsRow->addWidget(this->ui_.predictionButton, 0,
                               Qt::AlignBottom);
         buttonsRow->addWidget(this->ui_.pollButton, 0, Qt::AlignBottom);
+        buttonsRow->addWidget(this->ui_.activityPopupButton, 0,
+                              Qt::AlignBottom);
+        buttonsRow->addWidget(this->ui_.modActionsPopupButton, 0,
+                              Qt::AlignBottom);
         buttonsRow->addWidget(this->ui_.outgoingTranslateButton, 0,
                               Qt::AlignBottom);
         buttonsRow->addWidget(this->ui_.vanityButton, 0, Qt::AlignBottom);
@@ -2232,6 +2269,18 @@ void SplitInput::initLayout()
         }
         PollDialog::showDialog(channel, this->split_);
     });
+    QObject::connect(
+        this->ui_.activityPopupButton, &Button::leftClicked, [this] {
+            ChannelEventsPopup::showPopup(ChannelEventsPopup::Kind::Activity,
+                                          this->split_->getSelectedChannel(),
+                                          this->split_);
+        });
+    QObject::connect(
+        this->ui_.modActionsPopupButton, &Button::leftClicked, [this] {
+            ChannelEventsPopup::showPopup(ChannelEventsPopup::Kind::ModActions,
+                                          this->split_->getSelectedChannel(),
+                                          this->split_);
+        });
 
     // clear input and remove reply thread
     QObject::connect(this->ui_.cancelReplyButton, &Button::leftClicked, [this] {
@@ -2530,6 +2579,14 @@ void SplitInput::updateEmoteButton()
     {
         this->ui_.pollButton->setFixedSize(buttonSize, buttonSize);
     }
+    if (this->ui_.activityPopupButton)
+    {
+        this->ui_.activityPopupButton->setFixedSize(buttonSize, buttonSize);
+    }
+    if (this->ui_.modActionsPopupButton)
+    {
+        this->ui_.modActionsPopupButton->setFixedSize(buttonSize, buttonSize);
+    }
     if (this->ui_.outgoingTranslateButton)
     {
         this->ui_.outgoingTranslateButton->setFixedSize(buttonSize,
@@ -2649,6 +2706,10 @@ void SplitInput::updateActionRowCompactness()
         tryFit(this->ui_.predictionButton, this->predictionButtonWanted_);
     const bool showPollButton =
         tryFit(this->ui_.pollButton, this->pollButtonWanted_);
+    const bool showModActionsPopupButton = tryFit(
+        this->ui_.modActionsPopupButton, this->modActionsPopupButtonWanted_);
+    const bool showActivityPopupButton =
+        tryFit(this->ui_.activityPopupButton, this->activityPopupButtonWanted_);
     const bool showSendWaitStatus =
         tryFit(this->ui_.sendWaitStatus, this->sendWaitStatusWanted_);
 
@@ -2662,6 +2723,10 @@ void SplitInput::updateActionRowCompactness()
     changed |=
         setExplicitVisible(this->ui_.predictionButton, showPredictionButton);
     changed |= setExplicitVisible(this->ui_.pollButton, showPollButton);
+    changed |= setExplicitVisible(this->ui_.activityPopupButton,
+                                  showActivityPopupButton);
+    changed |= setExplicitVisible(this->ui_.modActionsPopupButton,
+                                  showModActionsPopupButton);
     changed |= setExplicitVisible(this->ui_.textEditLength, showTextLength);
     changed |= setExplicitVisible(this->ui_.sendWaitStatus, showSendWaitStatus);
     changed |=
@@ -5501,6 +5566,11 @@ void SplitInput::bindChannelPoints(TwitchChannel *channel)
             (canModerate || hasActivePoll);
         this->ui_.pollButton->setToolTip(hasActivePoll ? "Open poll"
                                                        : "Create poll");
+        // Like Twitch's own activity feed, only for channels you moderate
+        this->activityPopupButtonWanted_ =
+            getSettings()->showActivityPopupButton && canModerate;
+        this->modActionsPopupButtonWanted_ =
+            getSettings()->showModActionsPopupButton && canModerate;
         this->updateActionRowCompactness();
     };
 
@@ -5509,6 +5579,15 @@ void SplitInput::bindChannelPoints(TwitchChannel *channel)
         this->clearChannelPointsDisplay();
         this->predictionButtonWanted_ = false;
         this->pollButtonWanted_ = false;
+        // YouTube, Kick and TikTok events are public, so their
+        // windows are there for everyone
+        const bool otherPlatform =
+            this->split_ != nullptr && ChannelEventsPopup::supportsChannel(
+                                           this->split_->getSelectedChannel());
+        this->activityPopupButtonWanted_ =
+            getSettings()->showActivityPopupButton && otherPlatform;
+        this->modActionsPopupButtonWanted_ =
+            getSettings()->showModActionsPopupButton && otherPlatform;
         this->updateActionRowCompactness();
         return;
     }

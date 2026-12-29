@@ -42,6 +42,7 @@
 #include "widgets/buttons/DrawnButton.hpp"
 #include "widgets/buttons/LabelButton.hpp"
 #include "widgets/buttons/SvgButton.hpp"
+#include "widgets/dialogs/ChannelEventsPopup.hpp"
 #include "widgets/dialogs/ChannelManagementDialog.hpp"
 #include "widgets/dialogs/ChatAutomationDialog.hpp"
 #include "widgets/dialogs/ClipBrowser.hpp"
@@ -76,6 +77,40 @@
 namespace {
 
 using namespace chatterino;
+
+/// Opens the activity feed or mod actions as their own split, next to this one
+void openEventsSplit(ChannelEventsKind kind, const ChannelPtr &source,
+                     Split *split)
+{
+    auto *container = dynamic_cast<SplitContainer *>(split->parentWidget());
+    if (container == nullptr)
+    {
+        return;
+    }
+    auto *newSplit = new Split(container);
+    newSplit->setChannel(
+        IndirectChannel(ChannelEventsChannel::create(kind, source)));
+    container->insertSplit(
+        newSplit, {.relativeSplit = split, .direction = SplitDirection::Right});
+}
+
+void addEventsActions(QMenu *menu, const ChannelPtr &source, Split *split)
+{
+    const std::pair<ChannelEventsKind, QString> kinds[]{
+        {ChannelEventsKind::Activity, QStringLiteral("Activity feed")},
+        {ChannelEventsKind::ModActions, QStringLiteral("Mod actions")},
+    };
+    for (const auto &[kind, name] : kinds)
+    {
+        auto *sub = menu->addMenu(name);
+        sub->addAction("Open in a window", split, [kind, source, split] {
+            ChannelEventsPopup::showPopup(kind, source, split);
+        });
+        sub->addAction("Open in a new split", split, [kind, source, split] {
+            openEventsSplit(kind, source, split);
+        });
+    }
+}
 
 /// The width of the standard button.
 constexpr const int BUTTON_WIDTH = 28;
@@ -941,6 +976,11 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
             }
             window->showFollowedChannels();
         });
+    if (auto events = std::dynamic_pointer_cast<ChannelEventsChannel>(
+            this->split_->getChannel()))
+    {
+        events->addFilterActions(menu->addMenu("Show events"));
+    }
     tools::addToolsMenu(menu.get(), this->split_);
     menu->addSeparator();
 
@@ -985,6 +1025,13 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
                     h->getDisplaySequence(HotkeyCategory::Split, "openModView"),
                     this->split_, &Split::openModViewInBrowser);
             }
+        }
+
+        // Only Twitch keeps these for the channel's owner and moderators
+        if (ChannelEventsPopup::supportsChannel(selected) &&
+            (!twitchChannel || twitchChannel->hasModRights()))
+        {
+            addEventsActions(menu.get(), selected, this->split_);
         }
 
         if (twitchChannel)

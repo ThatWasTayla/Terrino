@@ -17,6 +17,7 @@
 #include "util/Expected.hpp"
 #include "util/MultiChannel.hpp"
 #include "util/QMagicEnum.hpp"
+#include "widgets/dialogs/ChannelEventsPopup.hpp"
 #include "widgets/Window.hpp"
 
 #include <QFile>
@@ -161,6 +162,8 @@ void SplitDescriptor::loadFromJSON(SplitDescriptor &descriptor,
 {
     descriptor.type_ = data.value("type").toString();
     descriptor.activity = data["activity"].toObject();
+    descriptor.eventsKind = data["eventsKind"].toString();
+    descriptor.eventsSource = data["eventsSource"].toObject();
     descriptor.server_ = data.value("server").toInt(-1);
     descriptor.anonymous_ = data.value("anonymous").toBool(false);
     descriptor.moderationMode_ = root.value("moderationMode").toBool();
@@ -235,6 +238,25 @@ IndirectChannel SplitDescriptor::decodeChannel() const
             return getApp()->getTwitch()->getLiveChannel();
         case Channel::Type::TwitchAutomod:
             return getApp()->getTwitch()->getAutomodChannel();
+        case Channel::Type::ChannelEvents: {
+            if (auto events = std::dynamic_pointer_cast<ChannelEventsChannel>(
+                    this->copySource.lock()))
+            {
+                return IndirectChannel(ChannelEventsChannel::create(
+                    events->kind(), events->source()));
+            }
+            auto spec = MultiChannel::Spec::fromDescriptor(
+                ChildChannelDescriptor::fromJson(this->eventsSource));
+            if (!spec)
+            {
+                return Channel::getEmpty();
+            }
+            return IndirectChannel(
+                ChannelEventsChannel::create(this->eventsKind == u"modActions"
+                                                 ? ChannelEventsKind::ModActions
+                                                 : ChannelEventsKind::Activity,
+                                             spec->resolve()));
+        }
         case Channel::Type::TwitchActivity:
             if (auto feed = std::dynamic_pointer_cast<activityfeed::Feed>(
                     this->copySource.lock()))

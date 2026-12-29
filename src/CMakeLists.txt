@@ -850,6 +850,8 @@ set(SOURCE_FILES
         util/LoadPixmap.hpp
         util/MemoryReclaimer.cpp
         util/MemoryReclaimer.hpp
+        util/ModActionHistory.cpp
+        util/ModActionHistory.hpp
         util/MultiChannel.cpp
         util/MultiChannel.hpp
         util/OnceFlag.cpp
@@ -972,6 +974,8 @@ set(SOURCE_FILES
         widgets/dialogs/ChannelPointsDialog.hpp
         widgets/dialogs/ChatAutomationDialog.cpp
         widgets/dialogs/ChatAutomationDialog.hpp
+        widgets/dialogs/ChannelEventsPopup.cpp
+        widgets/dialogs/ChannelEventsPopup.hpp
         widgets/dialogs/ClipBrowser.cpp
         widgets/dialogs/ClipBrowser.hpp
         widgets/dialogs/ColorPickerDialog.cpp

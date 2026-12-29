@@ -100,6 +100,9 @@ void handleModerateMessage(
 
     builder.setMessageAndSearchText(text);
     builder->timeoutUser = action.userLogin.qt();
+    builder->modAction = ModActionKind::TimeoutUntimeout;
+    builder->modActionName = QStringLiteral("timeout");
+    builder->modActionTarget = action.userLogin.qt();
 
     auto msg = builder.release();
     runInGuiThread([chan = chan->sharedFromThis(), msg, time] {
@@ -150,6 +153,9 @@ void handleModerateMessage(
 
     builder.setMessageAndSearchText(text);
     builder->timeoutUser = action.userLogin.qt();
+    builder->modAction = ModActionKind::BanUnban;
+    builder->modActionName = QStringLiteral("ban");
+    builder->modActionTarget = action.userLogin.qt();
 
     auto msg = builder.release();
     runInGuiThread([chan = chan->sharedFromThis(), msg, time] {

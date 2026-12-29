@@ -1173,6 +1173,25 @@ public:
     BoolSetting enablePolls{"/moltorino/polls/enabled", true};
     BoolSetting showPredictionButton{"/moltorino/predictions/showButton", true};
     BoolSetting showPollButton{"/moltorino/polls/showButton", true};
+    /// Buttons that open a channel's activity feed and mod actions in their
+    /// own windows
+    BoolSetting showActivityPopupButton{"/terrino/popups/showActivityButton",
+                                        true};
+    BoolSetting showModActionsPopupButton{
+        "/terrino/popups/showModActionsButton", true};
+    QSizeSetting activityPopupSize = {"/terrino/popups/activitySize", {}};
+    QSizeSetting modActionsPopupSize = {"/terrino/popups/modActionsSize", {}};
+    /// Categories hidden by the windows' filter menus, comma-separated
+    QStringSetting activityHiddenCategories = {
+        "/terrino/popups/activityHiddenCategories", ""};
+    QStringSetting modActionsHiddenCategories = {
+        "/terrino/popups/modActionsHiddenCategories", ""};
+
+    /// Shout out raiders in channels you moderate
+    BoolSetting autoShoutoutRaids{"/terrino/raids/autoShoutout", false};
+    QStringSetting raidShoutoutCommand{"/terrino/raids/shoutoutCommand",
+                                       "!so @{user}"};
+    BoolSetting unbanRequestAlerts{"/terrino/unbanRequestAlerts", false};
 
     /// Channel Points and Rewards
     BoolSetting enableChannelPointsDisplay{

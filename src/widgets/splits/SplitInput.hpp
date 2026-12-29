@@ -270,6 +270,8 @@ protected:
         QLabel *channelPointsLabel;
         SvgButton *predictionButton;
         SvgButton *pollButton;
+        SvgButton *activityPopupButton;
+        SvgButton *modActionsPopupButton;
         SvgButton *outgoingTranslateButton;
         SvgButton *vanityButton;
         SvgButton *emoteButton;
@@ -336,6 +338,8 @@ protected:
     qint64 lastManualChannelPointsRefreshMs_ = 0;
     bool predictionButtonWanted_ = false;
     bool pollButtonWanted_ = false;
+    bool activityPopupButtonWanted_ = false;
+    bool modActionsPopupButtonWanted_ = false;
 #if MOLTORINO_ENABLE_CHANNEL_POINT_REWARDS
     bool channelPointRewardPromptRequiresText_ = false;
     std::function<void(const QString &)> channelPointRewardPromptSubmit_;

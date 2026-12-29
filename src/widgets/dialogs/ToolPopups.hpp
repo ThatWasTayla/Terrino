@@ -65,6 +65,9 @@ void clearChannelSound(Split *split);
 bool hasChannelSound(const QString &channelName);
 QUrl channelSoundFor(const QString &channelName);
 
+/// Shouts out someone who raided a channel you moderate, if that's turned on
+void shoutoutRaider(const ChannelPtr &channel, const QString &raiderLogin);
+
 /// Search-and-run list of app actions.
 void showCommandPalette(Split *split);
 

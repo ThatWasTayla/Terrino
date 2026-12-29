@@ -495,6 +495,38 @@ void TwitchIrcServer::initialize()
             });
         });
 
+    const auto forwardTo = [this](void (TwitchChannel::*handler)(
+                               const QJsonObject &)) {
+        return [this, handler](const QJsonObject &payload) {
+            const auto channelId = payload.value("channel_id").toString();
+            if (channelId.isEmpty())
+            {
+                return;
+            }
+
+            auto chan = this->getChannelOrEmptyByID(channelId);
+            const auto data = payload.value("data").toObject();
+
+            postToThread([chan, data, handler] {
+                if (isAppAboutToQuit())
+                {
+                    return;
+                }
+
+                if (auto *channel = dynamic_cast<TwitchChannel *>(chan.get()))
+                {
+                    (channel->*handler)(data);
+                }
+            });
+        };
+    };
+    this->signalHolder.managedConnect(
+        getApp()->getTwitchPubSub()->shoutout.updated,
+        forwardTo(&TwitchChannel::handleShoutout));
+    this->signalHolder.managedConnect(
+        getApp()->getTwitchPubSub()->unbanRequest.updated,
+        forwardTo(&TwitchChannel::handleUnbanRequest));
+
     getSettings()->enableBTTVChannelEmotes.connect(
         [this] {
             this->reloadAllBTTVChannelEmotes();

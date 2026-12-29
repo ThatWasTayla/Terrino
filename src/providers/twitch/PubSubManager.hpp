@@ -68,6 +68,14 @@ public:
         Signal<const QJsonObject &> updated;
     } chatHighlight;
 
+    /// Shoutouts given and new unban requests, for moderators
+    struct {
+        Signal<const QJsonObject &> updated;
+    } shoutout;
+    struct {
+        Signal<const QJsonObject &> updated;
+    } unbanRequest;
+
     struct {
         Signal<const QJsonObject &> updated;
     } raid;
@@ -85,6 +93,9 @@ public:
     /// Tells moderators which messages are from raiders
     void listenToChatHighlights(const QString &userID, const QString &channelID,
                                 const QString &authToken);
+    void listenToShoutouts(const QString &channelID, const QString &authToken);
+    void listenToUnbanRequests(const QString &userID, const QString &channelID,
+                               const QString &authToken);
     void forgetUserAuthenticatedTopics(const QString &userID);
     void forgetOtherUserAuthenticatedTopics(const QString &activeUserID);
 

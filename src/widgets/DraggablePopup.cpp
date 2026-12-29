@@ -187,6 +187,12 @@ QSize DraggablePopup::preferredSize(QSize fallback) const
     return this->customSize_.boundedTo(QSize(10000, 10000)) * this->scale();
 }
 
+void DraggablePopup::setMinimumPopupSize(QSize size)
+{
+    this->minimumPopupSize_ = size;
+    this->reapplyPopupSize();
+}
+
 void DraggablePopup::applyPopupSize(QSize suggestedSize, QSize minimumSize)
 {
     this->suggestedSize_ = suggestedSize / this->scale();
@@ -219,6 +225,10 @@ void DraggablePopup::resizePopup(QSize suggestedSize, QSize minimumSize)
     if (minimumSize.isValid())
     {
         minimum = minimumSize;
+    }
+    if (this->minimumPopupSize_.isValid())
+    {
+        minimum = this->minimumPopupSize_ * this->scale();
     }
     auto wanted = this->preferredSize(suggestedSize).expandedTo(minimum);
     if (auto *screen = this->screen())

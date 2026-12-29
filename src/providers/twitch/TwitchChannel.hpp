@@ -349,6 +349,33 @@ public:
     void notifyLowTrustMessage(const MessagePtr &message);
     /// From Chillerino: Twitch says which messages are from raiders
     void handleChatHighlight(const QJsonObject &data);
+    /// A shoutout given in this channel (from PubSub)
+    void handleShoutout(const QJsonObject &data);
+    /// A shoutout this channel gave (from PubSub or EventSub)
+    void handleShoutoutGiven(const QString &moderator,
+                             const QString &targetLogin,
+                             const QString &targetName, int viewerCount);
+    /// A shoutout this channel received (from EventSub)
+    void handleShoutoutReceived(const QString &fromLogin,
+                                const QString &fromName, int viewerCount);
+    /// A new unban request (from PubSub)
+    void handleUnbanRequest(const QJsonObject &data);
+    /// Events that only show in the activity and mod actions windows (polls,
+    /// unban requests), newest last
+    std::vector<MessagePtr> sideEvents() const;
+    void addSideEvent(const MessagePtr &message);
+    pajlada::Signals::Signal<const MessagePtr &> sideEventAdded;
+    struct RecentFollower {
+        QString id;
+        QString login;
+        QString displayName;
+        QDateTime followedAt;
+    };
+    /// The channel's most recent followers, newest first. Needs the owner's or
+    /// a moderator's login.
+    void fetchRecentFollowers(
+        std::function<void(std::vector<RecentFollower>, QString error)>
+            callback);
     /// Marks a new message as from a raider if Twitch already said so
     void applyRaiderStatus(const MessagePtrMut &message) const;
     /// Remembers who raided us, for "Raider from <name>"
@@ -773,6 +800,16 @@ private:
     mutable UniqueAccess<QCache<QString, QString>> pendingRaiderMessages_;
     /// Raiding channel's ID -> display name
     UniqueAccess<std::unordered_map<QString, QString>> incomingRaiderNames_;
+    std::deque<MessagePtr> sideEvents_;
+    QString lastShoutoutId_;
+    QString lastShoutoutTarget_;
+    QDateTime lastShoutoutAt_;
+    eventsub::SubscriptionHandle eventSubShoutoutCreateHandle_;
+    eventsub::SubscriptionHandle eventSubShoutoutReceiveHandle_;
+    void refreshShoutoutSubscriptions();
+    QString lastAnnouncedRaidId_;
+    QString lastPollStartedId_;
+    QString lastPollEndedId_;
     UniqueAccess<RoomModes> roomModes;
     UniqueAccess<std::optional<PinnedMessage>> currentPin_;
     std::atomic<bool> pinnedMessageFetchInFlight_{false};

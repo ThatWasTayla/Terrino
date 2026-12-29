@@ -70,6 +70,7 @@
 #include "util/Twitch.hpp"
 #include "util/Variant.hpp"
 #include "widgets/buttons/LabelButton.hpp"
+#include "widgets/dialogs/ChannelEventsPopup.hpp"
 #include "widgets/dialogs/ModerationReportDialog.hpp"
 #include "widgets/dialogs/ReplyThreadPopup.hpp"
 #include "widgets/dialogs/SettingsDialog.hpp"
@@ -3502,6 +3503,11 @@ ChannelPtr ChannelView::inferChannel(const Message &msg,
         {
             return source;
         }
+    }
+    // Activity feed / mod actions splits act for their channel
+    if (auto *events = dynamic_cast<ChannelEventsChannel *>(base.get()))
+    {
+        base = events->source();
     }
     auto *mc = dynamic_cast<MultiChannel *>(base.get());
     if (!mc)

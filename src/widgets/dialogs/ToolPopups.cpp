@@ -8,6 +8,7 @@
 
 #include "Application.hpp"
 #include "common/Channel.hpp"
+#include "controllers/accounts/AccountController.hpp"
 #include "controllers/commands/CommandController.hpp"
 #include "controllers/filters/FilterRecord.hpp"
 #include "messages/Emote.hpp"
@@ -15,6 +16,7 @@
 #include "messages/MessageElement.hpp"
 #include "providers/moltorino/MoltorinoAuth.hpp"
 #include "providers/twitch/api/TwitchGql.hpp"
+#include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "singletons/Fonts.hpp"
 #include "singletons/Paths.hpp"
@@ -41,6 +43,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
+#include <QHash>
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QJsonArray>
@@ -53,6 +56,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QTimer>
 #include <QUuid>
@@ -1313,6 +1317,107 @@ void shareWatchStreak(Split *split, const QString &message, bool askForMessage)
 void showCommandPalette(Split *split)
 {
     (new CommandPalettePopup(focusedOrGiven(split)))->present(split);
+}
+
+namespace {
+
+/// True when the chat is in the tab you have selected in a Terrino window,
+/// not just open in some other tab
+bool isChatOnScreen(const Channel &channel)
+{
+    const auto visible = getApp()->getWindows()->getVisibleChannelNames();
+    return std::ranges::any_of(visible, [&channel](const QString &name) {
+        return name.compare(channel.getName(), Qt::CaseInsensitive) == 0;
+    });
+}
+
+}  // namespace
+
+void shoutoutRaider(const ChannelPtr &channel, const QString &raiderLogin)
+{
+    // Only for a chat you're looking at, so it never speaks in a chat
+    // you just have open in the background
+    if (!getSettings()->autoShoutoutRaids || channel == nullptr ||
+        !channel->hasModRights() || !isChatOnScreen(*channel))
+    {
+        return;
+    }
+    const auto login = raiderLogin.trimmed().toLower();
+    static const QRegularExpression validLogin(
+        QStringLiteral("^[a-z0-9_]{1,25}$"));
+    const auto account = getApp()->getAccounts()->twitch.getCurrent();
+    if (!validLogin.match(login).hasMatch() || account->isAnon() ||
+        account->getUserName().compare(login, Qt::CaseInsensitive) == 0)
+    {
+        return;
+    }
+
+    // Twitch can repeat a raid notice; one shoutout per raider is enough
+    static QHash<QString, QDateTime> recent;
+    const auto key = channel->getName().toLower() + u'/' + login;
+    const auto now = QDateTime::currentDateTimeUtc();
+    if (recent.contains(key) && recent.value(key).secsTo(now) < 10 * 60)
+    {
+        return;
+    }
+    // Old ones no longer matter, so the list stays small however long it runs
+    recent.removeIf([&now](const auto &entry) {
+        return entry.value().secsTo(now) >= 10 * 60;
+    });
+    recent.insert(key, now);
+
+    // After the raid itself is handled. Not if someone in chat was faster.
+    std::weak_ptr<Channel> weak = channel;
+    QTimer::singleShot(0, qApp, [weak, login] {
+        auto channel = weak.lock();
+        if (channel == nullptr || !channel->hasModRights() ||
+            !getSettings()->autoShoutoutRaids || !isChatOnScreen(*channel))
+        {
+            return;
+        }
+        for (const auto &message : channel->getMessageSnapshot(80))
+        {
+            const auto &text = message->messageText;
+            const bool shoutout =
+                text.startsWith(QStringLiteral("!so"), Qt::CaseInsensitive) ||
+                text.startsWith(QStringLiteral("!shoutout"),
+                                Qt::CaseInsensitive) ||
+                text.startsWith(QStringLiteral("/shoutout"),
+                                Qt::CaseInsensitive);
+            if (shoutout && text.contains(login, Qt::CaseInsensitive))
+            {
+                return;
+            }
+        }
+
+        auto command = getSettings()->raidShoutoutCommand.getValue().trimmed();
+        if (command.isEmpty())
+        {
+            command = QStringLiteral("!so @{user}");
+        }
+        command.replace(QStringLiteral("{user}"), login, Qt::CaseInsensitive);
+        // Through the same path as typing it, so /shoutout works too
+        const auto text =
+            getApp()->getCommands()->execCommand(command, channel, false);
+        if (!text.isEmpty())
+        {
+            channel->sendMessage(text);
+        }
+
+        // Twitch's own shoutout too, in case the channel has no bot for
+        // the command above. Skipped when that command already is one.
+        if (!command.startsWith(QStringLiteral("/shoutout"),
+                                Qt::CaseInsensitive) &&
+            !command.startsWith(QStringLiteral("/so "), Qt::CaseInsensitive))
+        {
+            const auto twitch = getApp()->getCommands()->execCommand(
+                QStringLiteral("/shoutout ") + login, channel, false);
+            if (!twitch.isEmpty())
+            {
+                channel->sendMessage(twitch);
+            }
+        }
+    });
 }
 
 void addToolsMenu(QMenu *menu, Split *split)

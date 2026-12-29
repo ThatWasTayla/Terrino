@@ -37,11 +37,14 @@ QString authenticatedTopicUserID(const QString &topic)
         }
     }
 
-    // channel-chat-highlights.<user id>.<channel id>
-    const auto highlights = QStringLiteral("channel-chat-highlights.");
-    if (topic.startsWith(highlights))
+    // <prefix><user id>.<channel id>
+    for (const auto &prefix : {QStringLiteral("channel-chat-highlights."),
+                               QStringLiteral("channel-unban-requests.")})
     {
-        return topic.mid(highlights.size()).section('.', 0, 0);
+        if (topic.startsWith(prefix))
+        {
+            return topic.mid(prefix.size()).section('.', 0, 0);
+        }
     }
 
     return {};
@@ -232,6 +235,36 @@ void PubSub::listenToChatHighlights(const QString &userID,
     }
 
     auto topic = topicFormat.arg(userID, channelID);
+
+    qCDebug(chatterinoPubSub) << "Listen to topic" << topic;
+    this->listenToAuthenticatedTopic(std::move(topic), authToken);
+}
+
+void PubSub::listenToShoutouts(const QString &channelID,
+                               const QString &authToken)
+{
+    if (channelID.isEmpty())
+    {
+        return;
+    }
+
+    auto topic = QStringLiteral("shoutout.%1").arg(channelID);
+
+    qCDebug(chatterinoPubSub) << "Listen to topic" << topic;
+    this->listenToAuthenticatedTopic(std::move(topic), authToken);
+}
+
+void PubSub::listenToUnbanRequests(const QString &userID,
+                                   const QString &channelID,
+                                   const QString &authToken)
+{
+    if (userID.isEmpty() || channelID.isEmpty())
+    {
+        return;
+    }
+
+    auto topic =
+        QStringLiteral("channel-unban-requests.%1.%2").arg(userID, channelID);
 
     qCDebug(chatterinoPubSub) << "Listen to topic" << topic;
     this->listenToAuthenticatedTopic(std::move(topic), authToken);

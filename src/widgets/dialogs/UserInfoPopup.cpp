@@ -1452,7 +1452,9 @@ bool checkUsercardMessage(const QString &userName, const QString &userID,
                               userName, Qt::CaseInsensitive) == 0;
 
     bool isModAction =
-        message->timeoutUser.compare(userName, Qt::CaseInsensitive) == 0;
+        message->timeoutUser.compare(userName, Qt::CaseInsensitive) == 0 ||
+        (!message->modActionTarget.isEmpty() &&
+         message->modActionTarget.compare(userName, Qt::CaseInsensitive) == 0);
     bool isSelectedUser =
         message->loginName.compare(userName, Qt::CaseInsensitive) == 0;
 

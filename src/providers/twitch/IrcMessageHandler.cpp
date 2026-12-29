@@ -33,6 +33,7 @@
 #include "util/FormatTime.hpp"
 #include "util/Helpers.hpp"
 #include "util/IrcHelpers.hpp"
+#include "widgets/dialogs/ToolPopups.hpp"
 
 #include <IrcMessage>
 #include <QCache>
@@ -924,6 +925,9 @@ void IrcMessageHandler::handleUserNoticeMessage(Communi::IrcMessage *message,
         channel->rememberIncomingRaid(
             message->tag(QStringLiteral("user-id")).toString(),
             message->tag(QStringLiteral("msg-param-displayName")).toString());
+        tools::shoutoutRaider(
+            channel->shared_from_this(),
+            message->tag(QStringLiteral("msg-param-login")).toString());
     }
     activityfeed::addUserNotice(*message, *channel);
 }

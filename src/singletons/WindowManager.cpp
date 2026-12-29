@@ -28,6 +28,7 @@
 #include "util/MultiChannel.hpp"
 #include "util/SignalListener.hpp"
 #include "widgets/AccountSwitchPopup.hpp"
+#include "widgets/dialogs/ChannelEventsPopup.hpp"
 #include "widgets/dialogs/SettingsDialog.hpp"
 #include "widgets/FramelessEmbedWindow.hpp"
 #include "widgets/helper/NotebookTab.hpp"
@@ -1385,6 +1386,22 @@ void WindowManager::encodeChannel(IndirectChannel channel, QJsonObject &obj)
         case Channel::Type::TwitchLive:
         case Channel::Type::TwitchAutomod:
             break;
+        case Channel::Type::ChannelEvents: {
+            if (auto events = std::dynamic_pointer_cast<ChannelEventsChannel>(
+                    channel.get()))
+            {
+                obj.insert("eventsKind",
+                           events->kind() == ChannelEventsKind::Activity
+                               ? "activity"
+                               : "modActions");
+                if (auto spec =
+                        activityfeed::Feed::sourceSpec(events->source()))
+                {
+                    obj.insert("eventsSource", spec->descriptor().toJson());
+                }
+            }
+            break;
+        }
         case Channel::Type::TwitchActivity: {
             if (auto feed = std::dynamic_pointer_cast<activityfeed::Feed>(
                     channel.get()))

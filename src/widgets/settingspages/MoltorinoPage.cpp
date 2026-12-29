@@ -1697,6 +1697,22 @@ MoltorinoPage::MoltorinoPage()
         ->setTooltip("Show the poll button next to the message input.")
         ->addTo(*view);
 
+    SettingWidget::checkbox("Show activity feed button",
+                            s.showActivityPopupButton)
+        ->setTooltip("Show a button next to the message input that opens the "
+                     "channel's follows, subs, bits, raids and redemptions in "
+                     "their own window. On Twitch, only in channels you "
+                     "moderate.")
+        ->addTo(*view);
+
+    SettingWidget::checkbox("Show mod actions button",
+                            s.showModActionsPopupButton)
+        ->setTooltip("Show a button next to the message input that opens the "
+                     "channel's bans, timeouts, deleted messages and chat mode "
+                     "changes in their own window. On Twitch, only in channels "
+                     "you moderate.")
+        ->addTo(*view);
+
     SettingWidget::checkbox("Hide the emoji button", s.hideEmojiButton)
         ->setTooltip(
             "Hide the emoji and emote picker beside the message input.")
@@ -1869,6 +1885,28 @@ MoltorinoPage::MoltorinoPage()
             contextOrder->setEnabled(value);
         },
         this->managedConnections_);
+
+    this->moderationView_->addTitle("Raids and unban requests");
+    this->moderationView_->addDescription(
+        "In Twitch channels you own or moderate.");
+    SettingWidget::checkbox("Shout out raiders automatically",
+                            s.autoShoutoutRaids)
+        ->setTooltip("Sends the command below in chat as soon as a raid comes "
+                     "in, and Twitch's own /shoutout. Only for a chat that is "
+                     "open on screen.")
+        ->addTo(*this->moderationView_);
+    SettingWidget::lineEdit("Shoutout command", s.raidShoutoutCommand,
+                            "!so @{user}")
+        ->setTooltip("{user} becomes the raider's name. Use the command your "
+                     "channel's bot listens to.")
+        ->conditionallyEnabledBy(s.autoShoutoutRaids)
+        ->addTo(*this->moderationView_);
+    SettingWidget::checkbox("Show new unban requests in chat",
+                            s.unbanRequestAlerts)
+        ->setTooltip("Each new unban request appears in chat with the "
+                     "person's message and a link to the inbox. Only you see "
+                     "it.")
+        ->addTo(*this->moderationView_);
 
     this->moderationView_->addTitle("Repeated messages");
     this->moderationView_->addDescription(
