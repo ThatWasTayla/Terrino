@@ -2,7 +2,7 @@
 
 # Terrino
 
-Terrino is a fork of [Moltorino](https://github.com/EEVA-inc/Moltorino) by MoltoBenne, with features ported from [Chillerino](https://github.com/chillychain/Chillerino). Moltorino is a fork of [Chatterino7](https://github.com/SevenTV/chatterino7), which is based on [Chatterino 2](https://github.com/Chatterino/chatterino2). It supports Twitch, YouTube, Kick and TikTok chat.
+Terrino is a fork of [Moltorino](https://github.com/EEVA-inc/Moltorino) by MoltoBenne. Moltorino is a fork of [Chatterino7](https://github.com/SevenTV/chatterino7), which is based on [Chatterino 2](https://github.com/Chatterino/chatterino2). It supports Twitch, YouTube, Kick and TikTok chat.
 
 ### Features of Terrino
 
