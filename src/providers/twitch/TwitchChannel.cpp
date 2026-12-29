@@ -35,6 +35,7 @@
 #include "providers/seventv/SeventvAPI.hpp"
 #include "providers/seventv/SeventvEmotes.hpp"
 #include "providers/seventv/SeventvEventAPI.hpp"
+#include "providers/twitch/AccountAgeCache.hpp"
 #include "providers/twitch/ActivityFeed.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/api/TwitchGql.hpp"
@@ -4082,6 +4083,12 @@ void TwitchChannel::refreshPubSub()
                 authUserId);
             getApp()->getTwitchPubSub()->listenToChatWarnings(
                 authUserId, auth.token);
+            // Twitch only sends these to the broadcaster and moderators
+            if (this->hasModRights())
+            {
+                getApp()->getTwitchPubSub()->listenToChatHighlights(
+                    authUserId, roomId, auth.token);
+            }
 
             if (getSettings()->enablePredictions)
             {
@@ -6737,6 +6744,107 @@ void TwitchChannel::applyMonitoredStatus(const MessagePtrMut &message) const
             return element->getFlags().has(MessageElementFlag::Username);
         });
     message->elements.insert(username, std::move(label));
+}
+
+void TwitchChannel::handleChatHighlight(const QJsonObject &data)
+{
+    const auto messageId = data.value("msg_id").toString();
+    const auto minutes = getSettings()->raiderLabelMinutes.getValue();
+    if (messageId.isEmpty() || minutes <= 0)
+    {
+        return;
+    }
+
+    for (const auto &value : data.value("highlights").toArray())
+    {
+        const auto highlight = value.toObject();
+        if (highlight.value("type").toString() != u"raider"_s)
+        {
+            continue;
+        }
+
+        const auto secondsSinceRaid =
+            highlight.value("seconds_since_event").toDouble();
+        if (secondsSinceRaid / 60.0 > minutes)
+        {
+            continue;
+        }
+
+        QString sourceName;
+        {
+            auto names = this->incomingRaiderNames_.access();
+            auto it =
+                names->find(highlight.value("source_channel_id").toString());
+            if (it != names->end())
+            {
+                sourceName = it->second;
+            }
+        }
+
+        {
+            auto pending = this->pendingRaiderMessages_.access();
+            pending->setMaxCost(256);
+            pending->insert(messageId, new QString(sourceName));
+        }
+
+        if (const auto original = this->findMessageByID(messageId))
+        {
+            if (!original->flags.has(MessageFlag::Raider))
+            {
+                auto replacement = original->clone();
+                this->applyRaiderStatus(replacement);
+                this->replaceMessage(original, replacement);
+            }
+        }
+        return;
+    }
+}
+
+void TwitchChannel::applyRaiderStatus(const MessagePtrMut &message) const
+{
+    if (!message || message->flags.has(MessageFlag::Raider))
+    {
+        return;
+    }
+    QString sourceName;
+    {
+        auto pending = this->pendingRaiderMessages_.access();
+        const auto *found = pending->object(message->id);
+        if (!found)
+        {
+            return;
+        }
+        sourceName = *found;
+    }
+    message->flags.set(MessageFlag::Raider);
+    message->raidSourceName = sourceName;
+}
+
+void TwitchChannel::rememberIncomingRaid(const QString &sourceChannelId,
+                                         const QString &sourceDisplayName)
+{
+    if (sourceChannelId.isEmpty() || sourceDisplayName.isEmpty())
+    {
+        return;
+    }
+    auto names = this->incomingRaiderNames_.access();
+    if (names->size() > 64)
+    {
+        names->clear();
+    }
+    (*names)[sourceChannelId] = sourceDisplayName;
+}
+
+void TwitchChannel::applyAccountAge(const MessagePtrMut &message) const
+{
+    if (!message || getSettings()->newAccountLabelDays <= 0 ||
+        !getSettings()->showMessageLabels || !this->hasModRights())
+    {
+        return;
+    }
+    message->checkAccountAge = true;
+    // Looks it up if needed. Chats are laid out again once it's known.
+    std::ignore = AccountAgeCache::instance().ageDays(message->userID);
 }
 
 std::shared_ptr<ChannelAvatarSource> TwitchChannel::channelAvatar() const

@@ -917,6 +917,14 @@ void IrcMessageHandler::handleUserNoticeMessage(Communi::IrcMessage *message,
         return;
     }
     parseUserNoticeMessageInto(message, *channel, channel);
+
+    // Not in the function above, which also handles old messages
+    if (message->tag(QStringLiteral("msg-id")).toString() == u"raid")
+    {
+        channel->rememberIncomingRaid(
+            message->tag(QStringLiteral("user-id")).toString(),
+            message->tag(QStringLiteral("msg-param-displayName")).toString());
+    }
     activityfeed::addUserNotice(*message, *channel);
 }
 
@@ -1448,6 +1456,8 @@ void IrcMessageHandler::addMessage(Communi::IrcMessage *message,
     if (msg)
     {
         chan->applyMonitoredStatus(msg);
+        chan->applyRaiderStatus(msg);
+        chan->applyAccountAge(msg);
         sink.applySimilarityFilters(msg);
 
         if (!msg->flags.has(MessageFlag::Similar) ||

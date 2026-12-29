@@ -1537,6 +1537,23 @@ public:
     // From Chillerino: emotes show as pictures in the chat box while typing
     BoolSetting inputEmotePreviews{"/terrino/inputEmotePreviews", true};
 
+    // From Chillerino: chat looks more like Twitch's website
+    /// "outline", "leftBar" or "fill"
+    QStringSetting highlightStyle{"/terrino/look/highlightStyle", "outline"};
+    BoolSetting twitchStyleAnnouncements{"/terrino/look/announcementBoxes",
+                                         true};
+    BoolSetting showMessageLabels{"/terrino/look/messageLabels", true};
+    /// Emote Party, Rainbow Eclipse and Cosmic Abyss
+    BoolSetting showMessageEffects{"/terrino/look/messageEffects", true};
+    /// Minutes after a raid during which its raiders are labelled, 0 = off
+    IntSetting raiderLabelMinutes{"/terrino/look/raiderLabelMinutes", 15};
+    /// Label accounts younger than this many days, 0 = off
+    IntSetting newAccountLabelDays{"/terrino/look/newAccountLabelDays", 7};
+    BoolSetting enableRaiderHighlight{"/terrino/highlighting/raider/enabled",
+                                      true};
+    QStringSetting raiderHighlightColor{"/terrino/highlighting/raider/color",
+                                        ""};
+
     // From Chillerino: cards that show who pinged you
     BoolSetting pingPopupInChat{"/terrino/ping/inChat", true};
     BoolSetting pingPopupOnScreen{"/terrino/ping/onScreen", true};

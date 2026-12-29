@@ -31,6 +31,10 @@ QColor HighlightPhrase::FALLBACK_SUB_COLOR = QColor(196, 102, 255, 100);
 QColor HighlightPhrase::FALLBACK_AUTOMOD_HIGHLIGHT_COLOR = QColor(64, 64, 64, 140);
 QColor HighlightPhrase::FALLBACK_WATCH_STREAK_COLOR = QColor(0, 130, 255, 70);
 
+// Yellow, like raiders on Twitch's website
+QColor HighlightPhrase::FALLBACK_RAIDER_HIGHLIGHT_COLOR =
+    QColor(255, 196, 0, 90);
+
 QColor HighlightPhrase::FALLBACK_ANNOUNCEMENT_HIGHLIGHT_COLOR =
     QColor(255, 102, 237, 100);
 

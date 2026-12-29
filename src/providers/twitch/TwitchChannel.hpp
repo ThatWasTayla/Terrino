@@ -344,6 +344,15 @@ public:
     QString roomId() const;
     void markMonitoredMessage(const QString &messageId, const QString &description);
     void applyMonitoredStatus(const MessagePtrMut &message) const;
+    /// From Chillerino: Twitch says which messages are from raiders
+    void handleChatHighlight(const QJsonObject &data);
+    /// Marks a new message as from a raider if Twitch already said so
+    void applyRaiderStatus(const MessagePtrMut &message) const;
+    /// Remembers who raided us, for "Raider from <name>"
+    void rememberIncomingRaid(const QString &sourceChannelId,
+                              const QString &sourceDisplayName);
+    /// In channels you moderate, looks up if the sender's account is new
+    void applyAccountAge(const MessagePtrMut &message) const;
     std::shared_ptr<ChannelAvatarSource> channelAvatar() const;
     SharedAccessGuard<const RoomModes> accessRoomModes() const;
     SharedAccessGuard<const StreamStatus> accessStreamStatus() const;
@@ -757,6 +766,10 @@ private:
 
     UniqueAccess<StreamStatus> streamStatus_;
     mutable UniqueAccess<QCache<QString, QString>> monitoredMessages_;
+    /// Message ID -> who raided, for highlights that arrive before the message
+    mutable UniqueAccess<QCache<QString, QString>> pendingRaiderMessages_;
+    /// Raiding channel's ID -> display name
+    UniqueAccess<std::unordered_map<QString, QString>> incomingRaiderNames_;
     UniqueAccess<RoomModes> roomModes;
     UniqueAccess<std::optional<PinnedMessage>> currentPin_;
     std::atomic<bool> pinnedMessageFetchInFlight_{false};

@@ -28,6 +28,8 @@ public:
 
     /// Days since the account was made, or -1 while it's still unknown
     int ageDays(const QString &userID);
+    /// The same, but without looking up unknown accounts
+    int knownAgeDays(const QString &userID) const;
 
     pajlada::Signals::NoArgSignal updated;
 

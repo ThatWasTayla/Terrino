@@ -12,6 +12,7 @@
 #include <QRect>
 #include <QRegion>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -23,6 +24,8 @@
 class QPainter;
 
 namespace chatterino {
+
+enum class MessageElementFlag : int64_t;
 
 struct AnimatedElementRegions {
     QRegion periodic;
@@ -90,6 +93,8 @@ struct MessageLayoutContainer {
     qreal getHeight() const;
 
     int getFirstLineHeight() const;
+    /// The area covered by elements made with this flag
+    std::optional<QRectF> boundsOfElementsWith(MessageElementFlag flag) const;
 
     float getScale() const;
 

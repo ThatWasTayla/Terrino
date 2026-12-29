@@ -811,6 +811,22 @@ float MessageLayoutContainer::getBadgeScale() const
     return this->badgeScale_;
 }
 
+std::optional<QRectF> MessageLayoutContainer::boundsOfElementsWith(
+    MessageElementFlag flag) const
+{
+    std::optional<QRectF> bounds;
+    for (const auto &element : this->elements_)
+    {
+        if (!element->getCreator().getFlags().has(flag))
+        {
+            continue;
+        }
+        const auto rect = element->getRect();
+        bounds = bounds ? bounds->united(rect) : rect;
+    }
+    return bounds;
+}
+
 bool MessageLayoutContainer::isCollapsed() const
 {
     return this->isCollapsed_;

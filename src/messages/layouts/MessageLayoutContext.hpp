@@ -52,6 +52,16 @@ struct MessageColors {
     void applyTheme(Theme *theme, bool isOverlay, int backgroundOpacity);
 };
 
+/// How highlighted messages are drawn
+enum class MessageHighlightStyle : uint8_t {
+    /// The whole message is filled with the color
+    Fill,
+    /// A faint tint inside a colored border
+    Outline,
+    /// A faint tint with a colored strip on the left
+    LeftBar,
+};
+
 // TODO: Explore if we can let settings own this
 struct MessagePreferences {
     bool showHighlights = true;
@@ -73,6 +83,9 @@ struct MessagePreferences {
     bool separateMessages{};
 
     bool fadeMessageHistory{};
+
+    MessageHighlightStyle highlightStyle = MessageHighlightStyle::Outline;
+    bool twitchStyleAnnouncements = true;
 
     QColor clientDetectionWebColor;
     QColor clientDetectionAndroidColor;
@@ -139,6 +152,8 @@ struct MessageLayoutContext {
 
     bool autoModReviewExpanded = false;
     bool autoModReviewChannel = false;
+    /// Labels like "First-time chat" on their own row
+    bool showLabels = true;
     const MessagePreferences *preferences = nullptr;
 
     bool showHighlights() const

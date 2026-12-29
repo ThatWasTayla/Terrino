@@ -2019,6 +2019,11 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
     {
         builder->flags.set(MessageFlag::FirstMessage);
     }
+    else if (tags.getOrEmpty(u"returning-chatter"_s) == u"1")
+    {
+        builder->flags.set(MessageFlag::ReturningChatter);
+    }
+    builder->messageEffect = tags.getOrEmpty(u"animation-id"_s);
 
     if (tags.has("bits"))
     {
@@ -2752,6 +2757,10 @@ void MessageBuilder::parseMessageTags(Communi::TagsRef tags,
                 // Message doesn't contain any user input, flag it as a system message
                 this->message().flags.set(MessageFlag::System);
             }
+        }
+        else if (messageType == "raid")
+        {
+            this->message().flags.set(MessageFlag::RaidNotice);
         }
         else if (messageType == "modiversary")
         {

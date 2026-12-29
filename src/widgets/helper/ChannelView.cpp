@@ -1840,6 +1840,31 @@ ChannelView::ChannelView(InternalCtor /*tag*/, QWidget *parent, Split *split,
             }
         });
 
+    // From Chillerino: label messages of accounts that turn out to be new
+    this->signalHolder_.managedConnect(
+        AccountAgeCache::instance().updated, [this] {
+            bool changed = false;
+            for (const auto &layout : this->getMessagesSnapshot())
+            {
+                const auto *message = layout->getMessage();
+                if (!message->checkAccountAge)
+                {
+                    continue;
+                }
+                const auto days =
+                    AccountAgeCache::instance().knownAgeDays(message->userID);
+                if (days >= 0 && days < getSettings()->newAccountLabelDays)
+                {
+                    layout->flags.set(MessageLayoutFlag::RequiresLayout);
+                    changed = true;
+                }
+            }
+            if (changed)
+            {
+                this->queueLayout();
+            }
+        });
+
     const auto refilterAutoMod = [this](auto, auto) {
         if (this->underlyingChannel_ &&
             this->underlyingChannel_->getType() == Channel::Type::TwitchAutomod)
@@ -3362,7 +3387,13 @@ void ChannelView::setCollapseMessages(bool value)
     }
 
     this->collapseMessages_ = value;
+    // Labels are only shown when expanded
+    for (const auto &layout : this->getMessagesSnapshot())
+    {
+        layout->flags.set(MessageLayoutFlag::RequiresLayout);
+    }
     this->invalidateBuffers();
+    this->queueLayout();
 }
 
 void ChannelView::setOverrideSeparateMessages(std::optional<bool> value)
@@ -6391,6 +6422,8 @@ MessageLayoutContext ChannelView::makeLayoutContext(const Message &message,
             message.autoModReview != nullptr && isAutoModReviewChannel &&
             message.autoModReview->key == this->autoModReviewSelectedKey_,
         .autoModReviewChannel = isAutoModReviewChannel,
+        // A collapsed view only shows the first row
+        .showLabels = !this->collapseMessages_,
         .preferences = &this->messagePreferences_,
     };
 }

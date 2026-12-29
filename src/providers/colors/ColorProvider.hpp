@@ -30,6 +30,8 @@ enum class ColorType {
     AnnouncementGreen,
     AnnouncementOrange,
     AnnouncementPurple,
+    /// Raid notices and messages from raiders
+    RaiderHighlight,
 };
 
 ColorType colorTypeFromHelixAnnouncementColor(

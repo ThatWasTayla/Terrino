@@ -673,6 +673,28 @@ void GeneralPage::initLayout(GeneralPageView &layout)
     SettingWidget::checkbox("Show watch streak header", s.showWatchStreakHeader)
         ->addTo(layout);
 
+    SettingWidget::dropdown("Highlighted message style", s.highlightStyle,
+                            {
+                                {"Outline", "outline"},
+                                {"Left bar", "leftBar"},
+                                {"Filled", "fill"},
+                            })
+        ->setTooltip("Outline draws highlights like Twitch's website: a faint "
+                     "tint inside a colored border.")
+        ->addTo(layout);
+
+    SettingWidget::checkbox("Twitch-style announcement boxes",
+                            s.twitchStyleAnnouncements)
+        ->setTooltip("Draws announcements in a colored box with a colored "
+                     "header row, like Twitch's website.")
+        ->addTo(layout);
+
+    SettingWidget::checkbox("Show labels above messages", s.showMessageLabels)
+        ->setTooltip("Shows a label above messages from first-time chatters, "
+                     "returning chatters, raiders and new accounts, and above "
+                     "\"Highlight My Message\" rewards.")
+        ->addTo(layout);
+
     SettingWidget::checkbox("Show link previews under messages",
                             s.inlineLinkPreviews)
         ->setTooltip("Shows a link's title and picture under the message, "
@@ -685,6 +707,71 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         ->setTooltip("Emotes you type show as pictures. The word you're "
                      "editing stays text, and what you send doesn't change.")
         ->addTo(layout);
+
+    SettingWidget::checkbox("Show Twitch message effects (bits Power-ups)",
+                            s.showMessageEffects)
+        ->setTooltip(
+            "Draws Emote Party, Rainbow Eclipse and Cosmic Abyss "
+            "message effects like Twitch's website. They move while emote "
+            "animations are on.")
+        ->addTo(layout);
+
+    layout.addDropdown<int>(
+        "Raider label duration",
+        {"Off", "5 minutes", "15 minutes", "30 minutes", "1 hour", "4 hours"},
+        s.raiderLabelMinutes,
+        [](auto val) {
+            switch (val)
+            {
+                case 0:
+                    return QString("Off");
+                case 60:
+                    return QString("1 hour");
+                case 240:
+                    return QString("4 hours");
+                default:
+                    return QString::number(val) + " minutes";
+            }
+        },
+        [](auto args) {
+            switch (args.index)
+            {
+                case 0:
+                    return 0;
+                case 1:
+                    return 5;
+                case 3:
+                    return 30;
+                case 4:
+                    return 60;
+                case 5:
+                    return 240;
+                default:
+                    return 15;
+            }
+        },
+        false,
+        "Marks messages from people who came in with a raid, for this long "
+        "after the raid. Only works in channels you moderate or own.");
+
+    layout.addDropdown<int>(
+        "New account label",
+        {"Off", "1 day", "3 days", "7 days", "14 days", "30 days", "90 days"},
+        s.newAccountLabelDays,
+        [](auto val) {
+            if (val <= 0)
+            {
+                return QString("Off");
+            }
+            return QString::number(val) + (val == 1 ? " day" : " days");
+        },
+        [](auto args) {
+            static const int values[] = {0, 1, 3, 7, 14, 30, 90};
+            return args.index >= 0 && args.index < 7 ? values[args.index] : 7;
+        },
+        false,
+        "Labels messages from Twitch accounts made less than this long ago. "
+        "Account ages are looked up in channels you moderate or own.");
 
     layout.addDropdown<int>(
         "Limit message height",

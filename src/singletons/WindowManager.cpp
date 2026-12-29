@@ -269,6 +269,12 @@ WindowManager::WindowManager(const Args &appArgs_, const Paths &paths,
         settings.repeatedMessagesShowInUsercards);
     this->forceLayoutChannelViewsListener.add(settings.colorUsernames);
     this->forceLayoutChannelViewsListener.add(settings.inlineLinkPreviews);
+    this->forceLayoutChannelViewsListener.add(settings.highlightStyle);
+    this->forceLayoutChannelViewsListener.add(
+        settings.twitchStyleAnnouncements);
+    this->forceLayoutChannelViewsListener.add(settings.showMessageLabels);
+    this->forceLayoutChannelViewsListener.add(settings.showMessageEffects);
+    this->forceLayoutChannelViewsListener.add(settings.newAccountLabelDays);
     this->forceLayoutChannelViewsListener.add(
         settings.streamerModeHideLinkThumbnails);
     this->forceLayoutChannelViewsListener.add(settings.boldUsernames);

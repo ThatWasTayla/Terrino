@@ -9,10 +9,12 @@
 #include "messages/layouts/MessageLayoutContainer.hpp"
 
 #include <QPixmap>
+#include <QRectF>
 #include <QRegion>
 
 #include <cinttypes>
 #include <memory>
+#include <optional>
 
 namespace chatterino {
 
@@ -100,6 +102,10 @@ private:
     void actuallyLayout(const MessageLayoutContext &ctx);
     void updateBuffer(QPixmap *buffer, const MessagePaintContext &ctx);
     bool connectionMessageExpired(int delay) const;
+    /// Whether settings like "Hide moderated messages" hide all of it
+    bool isHidden() const;
+    void addLabels(MessageLayoutContainer &container) const;
+    void paintMessageEffect(QPainter &painter, const QRectF &rect) const;
 
     QPixmap *ensureBuffer(QPainter &painter, qreal width, bool clear);
 
@@ -125,6 +131,8 @@ private:
     bool showHighlights_ = true;
     bool connectionMessageHidden_ = false;
     int connectionMessageHideDelay_ = -1;
+    bool showsMessageEffect_ = false;
+    std::optional<QRectF> announcementHeaderRect_;
     MessageElementFlags currentWordFlags_;
 
 #ifdef FOURTF

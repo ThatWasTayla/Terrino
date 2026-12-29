@@ -89,6 +89,14 @@ ScrollbarHighlight Message::getScrollBarHighlight() const
         };
     }
 
+    if (this->flags.hasAny({MessageFlag::Raider, MessageFlag::RaidNotice}) &&
+        getSettings()->enableRaiderHighlight)
+    {
+        return {
+            ColorProvider::instance().color(ColorType::RaiderHighlight),
+        };
+    }
+
     if (this->flags.has(MessageFlag::WatchStreak) &&
         getSettings()->enableWatchStreakHighlight)
     {
@@ -216,6 +224,9 @@ std::shared_ptr<Message> Message::clone() const
     cloned->count = this->count;
     cloned->reward = this->reward;
     cloned->sharedChatSourceId = this->sharedChatSourceId;
+    cloned->raidSourceName = this->raidSourceName;
+    cloned->checkAccountAge = this->checkAccountAge;
+    cloned->messageEffect = this->messageEffect;
     cloned->platform = this->platform;
     cloned->clientDetection = this->clientDetection;
     cloned->emoteOnly = this->emoteOnly;

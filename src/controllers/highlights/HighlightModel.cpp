@@ -460,6 +460,26 @@ void HighlightModel::afterInit()
     coloredAnnouncementRow[Column::PingPopup]->setFlags({});
     this->insertCustomRow(coloredAnnouncementRow,
                           HighlightRowIndexes::ColoredAnnouncementRow);
+
+    std::vector<QStandardItem *> raiderRow = this->createRow();
+    setBoolItem(raiderRow[Column::Pattern],
+                getSettings()->enableRaiderHighlight.getValue(), true, false);
+    raiderRow[Column::Pattern]->setData("Raids (labelling raiders needs mod)",
+                                        Qt::DisplayRole);
+    raiderRow[Column::ShowInMentions]->setFlags({});
+    raiderRow[Column::FlashTaskbar]->setFlags({});
+    raiderRow[Column::PlaySound]->setFlags({});
+    raiderRow[Column::UseRegex]->setFlags({});
+    raiderRow[Column::CaseSensitive]->setFlags({});
+    raiderRow[Column::SoundPath]->setFlags(Qt::NoItemFlags);
+    auto raiderColor =
+        ColorProvider::instance().color(ColorType::RaiderHighlight);
+    setColorItem(raiderRow[Column::Color], *raiderColor, false);
+    setMatchAppearanceItem(raiderRow[Column::MatchAppearance], *raiderColor,
+                           HighlightMatchStyle::Outline, {}, false);
+    disableChannelScope(raiderRow);
+    raiderRow[Column::PingPopup]->setFlags({});
+    this->insertCustomRow(raiderRow, HighlightRowIndexes::RaiderRow);
 }
 
 void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
@@ -518,6 +538,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                          HighlightRowIndexes::ColoredAnnouncementRow)
                 {
                     getSettings()->enableColoredAnnouncementHighlight.setValue(
+                        value.toBool());
+                }
+                else if (rowIndex == HighlightRowIndexes::RaiderRow)
+                {
+                    getSettings()->enableRaiderHighlight.setValue(
                         value.toBool());
                 }
             }
@@ -744,6 +769,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                 {
                     setColor(getSettings()->announcementHighlightColor,
                              ColorType::AnnouncementHighlight);
+                }
+                else if (rowIndex == HighlightRowIndexes::RaiderRow)
+                {
+                    setColor(getSettings()->raiderHighlightColor,
+                             ColorType::RaiderHighlight);
                 }
             }
         }

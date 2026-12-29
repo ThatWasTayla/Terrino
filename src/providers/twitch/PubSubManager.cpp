@@ -37,6 +37,13 @@ QString authenticatedTopicUserID(const QString &topic)
         }
     }
 
+    // channel-chat-highlights.<user id>.<channel id>
+    const auto highlights = QStringLiteral("channel-chat-highlights.");
+    if (topic.startsWith(highlights))
+    {
+        return topic.mid(highlights.size()).section('.', 0, 0);
+    }
+
     return {};
 }
 
@@ -214,6 +221,22 @@ void PubSub::listenToChatWarnings(const QString &userID,
     this->listenToAuthenticatedTopic(std::move(topic), authToken);
 }
 
+void PubSub::listenToChatHighlights(const QString &userID,
+                                    const QString &channelID,
+                                    const QString &authToken)
+{
+    static const QString topicFormat("channel-chat-highlights.%1.%2");
+    if (userID.isEmpty() || channelID.isEmpty())
+    {
+        return;
+    }
+
+    auto topic = topicFormat.arg(userID, channelID);
+
+    qCDebug(chatterinoPubSub) << "Listen to topic" << topic;
+    this->listenToAuthenticatedTopic(std::move(topic), authToken);
+}
+
 void PubSub::forgetUserAuthenticatedTopics(const QString &userID)
 {
     if (userID.isEmpty())
@@ -237,6 +260,21 @@ void PubSub::forgetUserAuthenticatedTopics(const QString &userID)
 
         this->private_->unsubscribe(TopicData{.topic = topic});
         this->authenticatedTopicTokens_.erase(it);
+    }
+
+    // One for each moderated channel
+    const auto highlights =
+        QStringLiteral("channel-chat-highlights.%1.").arg(userID);
+    for (auto it = this->authenticatedTopicTokens_.begin();
+         it != this->authenticatedTopicTokens_.end();)
+    {
+        if (!it->first.startsWith(highlights))
+        {
+            ++it;
+            continue;
+        }
+        this->private_->unsubscribe(TopicData{.topic = it->first});
+        it = this->authenticatedTopicTokens_.erase(it);
     }
 }
 

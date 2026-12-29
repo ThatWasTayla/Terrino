@@ -87,6 +87,13 @@ enum class MessageFlag : std::int64_t {
     ExtendedClientNonce = (1LL << 51),
     /// "joined channel", "Server connection timed out, reconnecting", etc.
     ConnectionNotice = (1LL << 52),
+    /// The sender chatted here before, but not in a while
+    ReturningChatter = (1LL << 53),
+    /// The sender came in with a raid. Twitch only tells the broadcaster and
+    /// moderators.
+    Raider = (1LL << 54),
+    /// "<channel> is raiding with N viewers"
+    RaidNotice = (1LL << 55),
 };
 using MessageFlags = FlagsEnum<MessageFlag>;
 

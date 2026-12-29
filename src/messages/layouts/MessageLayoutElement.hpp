@@ -395,6 +395,50 @@ private:
     float scale_;
 };
 
+// From Chillerino: a label shown on its own row above a message, e.g.
+// "First-time chat"
+class MessageLabelLayoutElement : public MessageLayoutElement
+{
+public:
+    MessageLabelLayoutElement(QString text, QColor color, QFont font,
+                              float scale);
+
+    QString getFragmentTooltip(QPointF point) const override;
+
+protected:
+    void addCopyTextToString(QString &str, uint32_t from = 0,
+                             uint32_t to = UINT32_MAX) const override;
+    size_t getSelectionIndexCount() const override;
+    void paint(QPainter &painter, const MessageColors &messageColors) override;
+    QRegion paintAnimated(QPainter &painter, qreal yOffset,
+                          const AnimatedMessageShadow *shadow) override;
+    int getMouseOverIndex(QPointF abs) const override;
+    qreal getXFromIndex(size_t index) override;
+
+private:
+    QString text_;
+    QColor color_;
+    QFont font_;
+    float scale_;
+};
+
+/// Empty space, e.g. room for a message effect's frame
+class SpacerLayoutElement : public MessageLayoutElement
+{
+public:
+    explicit SpacerLayoutElement(QSizeF size);
+
+protected:
+    void addCopyTextToString(QString &str, uint32_t from = 0,
+                             uint32_t to = UINT32_MAX) const override;
+    size_t getSelectionIndexCount() const override;
+    void paint(QPainter &painter, const MessageColors &messageColors) override;
+    QRegion paintAnimated(QPainter &painter, qreal yOffset,
+                          const AnimatedMessageShadow *shadow) override;
+    int getMouseOverIndex(QPointF abs) const override;
+    qreal getXFromIndex(size_t index) override;
+};
+
 class ReplyCurveLayoutElement : public MessageLayoutElement
 {
 public:

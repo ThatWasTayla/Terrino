@@ -403,6 +403,22 @@ void PubSubClient::handleMessageResponse(const PubSubMessageMessage &message)
             break;
         }
     }
+    else if (message.topic.startsWith("channel-chat-highlights."))
+    {
+        // {"type":"chat-highlight","data":{"msg_id":...,"highlights":[
+        // {"type":"raider","source_channel_id":...,"seconds_since_event":...}
+        // ]}}
+        if (message.messageObject.value("type").toString() != "chat-highlight")
+        {
+            return;
+        }
+
+        QJsonObject payload;
+        payload["channel_id"] = message.topic.section('.', 2, 2);
+        payload["data"] = message.messageObject.value("data").toObject();
+
+        this->manager_.chatHighlight.updated.invoke(payload);
+    }
     else if (message.topic.startsWith("chatrooms-user-v1."))
     {
         if (message.messageObject.empty())

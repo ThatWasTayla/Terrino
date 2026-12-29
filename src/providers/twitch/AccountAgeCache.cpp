@@ -49,13 +49,18 @@ int AccountAgeCache::ageDays(const QString &userID)
     {
         return -1;
     }
-    const auto it = this->known_.constFind(userID);
-    if (it == this->known_.cend())
+    if (!this->known_.contains(userID))
     {
         this->queue(userID);
         return -1;
     }
-    if (!it->isValid())
+    return this->knownAgeDays(userID);
+}
+
+int AccountAgeCache::knownAgeDays(const QString &userID) const
+{
+    const auto it = this->known_.constFind(userID);
+    if (it == this->known_.cend() || !it->isValid())
     {
         return -1;
     }

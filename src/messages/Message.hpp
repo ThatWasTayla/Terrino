@@ -125,6 +125,13 @@ struct Message {
 
     std::shared_ptr<ChannelPointReward> reward = nullptr;
     QString sharedChatSourceId;
+    /// The channel a raider came from
+    QString raidSourceName;
+    /// Label the message if the sender's account turns out to be new
+    bool checkAccountAge = false;
+    /// Twitch's bits message effect: "simmer" (Emote Party),
+    /// "rainbow-eclipse" or "cosmic-abyss"
+    QString messageEffect;
     uint32_t bits{0};
     HelixAnnouncementColor announcementColor{HelixAnnouncementColor::Primary};
 
