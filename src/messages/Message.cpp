@@ -89,6 +89,15 @@ ScrollbarHighlight Message::getScrollBarHighlight() const
         };
     }
 
+    if (this->flags.hasAny(
+            {MessageFlag::MonitoredMessage, MessageFlag::RestrictedMessage}) &&
+        getSettings()->enableLowTrustHighlight)
+    {
+        return {
+            ColorProvider::instance().color(ColorType::LowTrustHighlight),
+        };
+    }
+
     if (this->flags.hasAny({MessageFlag::Raider, MessageFlag::RaidNotice}) &&
         getSettings()->enableRaiderHighlight)
     {

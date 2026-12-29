@@ -4,8 +4,10 @@
 #include "common/Channel.hpp"
 #include "controllers/accounts/AccountController.hpp"
 #include "controllers/commands/CommandContext.hpp"
+#include "controllers/emotes/EmoteController.hpp"
 #include "messages/Message.hpp"
 #include "messages/MessageFlag.hpp"
+#include "providers/emoji/Emojis.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchBadge.hpp"
@@ -14,10 +16,10 @@
 #include "util/Helpers.hpp"
 
 #include <pajlada/signals/scoped-connection.hpp>
-
 #include <QDateTime>
 #include <QHash>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSet>
 #include <QStringBuilder>
 #include <QStringList>
@@ -68,6 +70,8 @@ struct ParseResult {
     NukeAction action = NukeAction::Timeout;
     int timeoutSeconds = 0;
     int rangeSeconds = 0;
+    /// Optional reason after the range, for timeouts and bans
+    QString reason;
 };
 
 struct NukeTarget {
@@ -159,7 +163,9 @@ QHash<QString, std::shared_ptr<SpamJob>> &activeSpams()
 QString usage()
 {
     return QStringLiteral(
-        "Usage: /nuke <text> <timeout|ban|delete> <range>, for example /nuke bots 10m 30s. Use /nuke stop to cancel active nukes.");
+        "Usage: /nuke <text> <timeout|ban|delete> <range> [reason], for "
+        "example /nuke bots 10m 30s spam bots. Use /nuke stop to cancel "
+        "active nukes.");
 }
 
 QString spamUsage()
@@ -422,11 +428,65 @@ bool looseMessageMatches(const QString &target, const QString &message)
     return true;
 }
 
+/// Emoji, as opposed to letters and plain punctuation
+bool hasEmoji(const QString &text)
+{
+    return std::ranges::any_of(text, [](QChar c) {
+        return c.isSurrogate() || c.category() == QChar::Symbol_Other;
+    });
+}
+
+/// Emotes and emoji. The loose match only looks at letters and numbers, so
+/// emoji (and emotes like ":)" or "D:") never matched. A word that's exactly
+/// the target (as typed, so emote names keep their case) matches, and emoji
+/// match anywhere in the message. Plain punctuation has to be its own word:
+/// "/nuke . ban 1m" mustn't ban everyone who ends a sentence.
+bool emoteOrEmojiMatches(const QString &rawTarget, const QString &text)
+{
+    auto target = rawTarget.trimmed();
+    if (auto *app = tryGetApp())
+    {
+        // ":joy:" style emoji names
+        target = app->getEmotes()->getEmojis()->replaceShortCodes(target);
+    }
+    if (target.isEmpty())
+    {
+        return false;
+    }
+    if (!target.contains(u' '))
+    {
+        static const QRegularExpression spaces(QStringLiteral("\\s+"));
+        if (text.split(spaces, Qt::SkipEmptyParts).contains(target))
+        {
+            return true;
+        }
+    }
+    const bool hasWordChars = std::ranges::any_of(target, [](QChar c) {
+        return c.isLetterOrNumber();
+    });
+    if (hasWordChars || !hasEmoji(target))
+    {
+        return false;
+    }
+    // Ignore the emoji style marker
+    auto clean = [](QString s) {
+        s.remove(QChar(0xFE0F));
+        return s;
+    };
+    return clean(text).contains(clean(target));
+}
+
 bool messageMatches(const ParseResult &plan, const MessagePtr &message)
 {
     if (message == nullptr)
     {
         return false;
+    }
+
+    if (!plan.exact &&
+        emoteOrEmojiMatches(plan.targetText, message->messageText))
+    {
+        return true;
     }
 
     if (plan.exact)
@@ -649,7 +709,23 @@ ParseResult parseNukeInput(const QString &input, bool allowPartialPreview)
 
     result.isNuke = true;
 
-    const auto words = QProcess::splitCommand(trimmed);
+    auto words = QProcess::splitCommand(trimmed);
+
+    // Anything after "<action> <range>" is the reason. Look for the last
+    // action and range pair, so the text itself can be anything.
+    for (auto i = words.size() - 2; i >= 2; --i)
+    {
+        ParseResult probe;
+        const auto range = parseDurationToSeconds(words.at(i + 1).toLower());
+        if (parseActionText(words.at(i).toLower(), probe) && range > 0 &&
+            range <= MAX_NUKE_RANGE_SECONDS)
+        {
+            result.reason = words.mid(i + 2).join(QLatin1Char(' ')).trimmed();
+            words = words.mid(0, i + 2);
+            break;
+        }
+    }
+
     if (words.size() == 2 &&
         words.at(1).compare(QStringLiteral("stop"), Qt::CaseInsensitive) == 0)
     {
@@ -982,7 +1058,9 @@ void performNukeAction(const std::shared_ptr<NukeJob> &job,
             getHelix()->banUser(
                 twitchChannel->roomId(), job->moderatorID, target.userID,
                 duration,
-                getSettings()->nukeModerationMessage.getValue().trimmed(),
+                job->plan.reason.isEmpty()
+                    ? getSettings()->nukeModerationMessage.getValue().trimmed()
+                    : job->plan.reason,
                 [job] {
                     onNukeActionFinished(job, true, false, false);
                 },

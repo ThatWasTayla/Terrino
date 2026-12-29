@@ -138,6 +138,7 @@ private:
     void refreshUsercardActionPlacements();
     bool crossActionAvailable() const;
     void runCrossAction(const QString &command);
+    void showLowTrustMenu();
     void appendPlacedUsercardActions(QMenu *menu);
     enum class ActivityPage {
         Messages,
@@ -403,6 +404,8 @@ private:
         LabelButton *ignoreHighlightsActionLabel = nullptr;
         LabelButton *crossBanActionLabel = nullptr;
         LabelButton *crossUnbanActionLabel = nullptr;
+        /// Monitor/restrict/remove Twitch "low trust" status
+        LabelButton *lowTrustActionLabel = nullptr;
         QPushButton *followButton = nullptr;
         LabelButton *switchAvatars = nullptr;
 

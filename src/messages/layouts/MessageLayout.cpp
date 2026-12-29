@@ -604,6 +604,17 @@ void MessageLayout::addLabels(MessageLayoutContainer &container) const
                             *colors.color(ColorType::RedeemedHighlight));
     }
 
+    if (flags.has(MessageFlag::RestrictedMessage))
+    {
+        labels.emplace_back(u"\u26A0 Restricted suspicious user"_s,
+                            *colors.color(ColorType::LowTrustHighlight));
+    }
+    else if (flags.has(MessageFlag::MonitoredMessage))
+    {
+        labels.emplace_back(u"\u26A0 Monitored suspicious user"_s,
+                            *colors.color(ColorType::LowTrustHighlight));
+    }
+
     const QColor raiderColor = *colors.color(ColorType::RaiderHighlight);
     const auto &raidSource = this->message_->raidSourceName;
     if (flags.has(MessageFlag::Raider))
@@ -1008,9 +1019,18 @@ void MessageLayout::updateBuffer(QPixmap *buffer,
 
     if (ctx.preferences.showHighlights)
     {
-        if (this->message_->flags.hasAny(
-                {MessageFlag::Raider, MessageFlag::RaidNotice}) &&
-            getSettings()->enableRaiderHighlight)
+        if (this->message_->flags.hasAny({MessageFlag::MonitoredMessage,
+                                          MessageFlag::RestrictedMessage}) &&
+            getSettings()->enableLowTrustHighlight)
+        {
+            backgroundColor = applyHighlight(
+                backgroundColor,
+                *ctx.colorProvider.color(ColorType::LowTrustHighlight),
+                ctx.highlightOpacityAdjustment);
+        }
+        else if (this->message_->flags.hasAny(
+                     {MessageFlag::Raider, MessageFlag::RaidNotice}) &&
+                 getSettings()->enableRaiderHighlight)
         {
             backgroundColor = applyHighlight(
                 backgroundColor,

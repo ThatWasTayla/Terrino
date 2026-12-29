@@ -1554,6 +1554,21 @@ public:
     QStringSetting raiderHighlightColor{"/terrino/highlighting/raider/color",
                                         ""};
 
+    // From Chillerino: messages from users Twitch marked as monitored or
+    // restricted ("suspicious users"). Only moderators see these.
+    BoolSetting enableLowTrustHighlight{
+        "/terrino/highlighting/lowTrust/enabled", true};
+    BoolSetting showLowTrustInMentions{
+        "/terrino/highlighting/lowTrust/showInMentions", false};
+    BoolSetting enableLowTrustHighlightSound{
+        "/terrino/highlighting/lowTrust/enableSound", false};
+    BoolSetting enableLowTrustHighlightTaskbar{
+        "/terrino/highlighting/lowTrust/enableTaskbarFlashing", false};
+    QStringSetting lowTrustHighlightSoundUrl{
+        "/terrino/highlighting/lowTrust/soundUrl", ""};
+    QStringSetting lowTrustHighlightColor{
+        "/terrino/highlighting/lowTrust/color", ""};
+
     // From Chillerino: a small red dot by the names of chatters who are live
     BoolSetting showLiveDotOnUsernames{"/terrino/liveDotOnUsernames", true};
     // From Chillerino: in Shared Chat, messages sent in the chat you're in get
@@ -1583,6 +1598,8 @@ public:
     BoolSetting pingSubHighlight{"/terrino/ping/highlights/sub", false};
     BoolSetting pingThreadHighlight{"/terrino/ping/highlights/thread", false};
     BoolSetting pingAutomodHighlight{"/terrino/ping/highlights/automod", false};
+    BoolSetting pingLowTrustHighlight{"/terrino/ping/highlights/lowTrust",
+                                      false};
 
     BoolSetting allowPopupResize = {"/moltorino/appearance/allowPopupResize",
                                     false};

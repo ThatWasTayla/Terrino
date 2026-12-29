@@ -344,6 +344,9 @@ public:
     QString roomId() const;
     void markMonitoredMessage(const QString &messageId, const QString &description);
     void applyMonitoredStatus(const MessagePtrMut &message) const;
+    /// Mentions, sound, taskbar flash and ping popup for a message from a
+    /// monitored or restricted user, as set on the highlights page
+    void notifyLowTrustMessage(const MessagePtr &message);
     /// From Chillerino: Twitch says which messages are from raiders
     void handleChatHighlight(const QJsonObject &data);
     /// Marks a new message as from a raider if Twitch already said so

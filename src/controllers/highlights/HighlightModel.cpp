@@ -480,6 +480,35 @@ void HighlightModel::afterInit()
     disableChannelScope(raiderRow);
     raiderRow[Column::PingPopup]->setFlags({});
     this->insertCustomRow(raiderRow, HighlightRowIndexes::RaiderRow);
+
+    std::vector<QStandardItem *> lowTrustRow = this->createRow();
+    setBoolItem(lowTrustRow[Column::Pattern],
+                getSettings()->enableLowTrustHighlight.getValue(), true, false);
+    lowTrustRow[Column::Pattern]->setData(
+        "Low Trust Users (monitored and restricted)", Qt::DisplayRole);
+    setBoolItem(lowTrustRow[Column::ShowInMentions],
+                getSettings()->showLowTrustInMentions.getValue(), true, false);
+    setBoolItem(lowTrustRow[Column::FlashTaskbar],
+                getSettings()->enableLowTrustHighlightTaskbar.getValue(), true,
+                false);
+    setBoolItem(lowTrustRow[Column::PlaySound],
+                getSettings()->enableLowTrustHighlightSound.getValue(), true,
+                false);
+    lowTrustRow[Column::UseRegex]->setFlags({});
+    lowTrustRow[Column::CaseSensitive]->setFlags({});
+    setFilePathItem(lowTrustRow[Column::SoundPath],
+                    QUrl(getSettings()->lowTrustHighlightSoundUrl.getValue()),
+                    false);
+    auto lowTrustColor =
+        ColorProvider::instance().color(ColorType::LowTrustHighlight);
+    setColorItem(lowTrustRow[Column::Color], *lowTrustColor, false);
+    setMatchAppearanceItem(lowTrustRow[Column::MatchAppearance], *lowTrustColor,
+                           HighlightMatchStyle::Outline, {}, false);
+    disableChannelScope(lowTrustRow);
+
+    setBoolItem(lowTrustRow[Column::PingPopup],
+                getSettings()->pingLowTrustHighlight.getValue(), true, false);
+    this->insertCustomRow(lowTrustRow, HighlightRowIndexes::LowTrustRow);
 }
 
 void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
@@ -529,6 +558,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                     getSettings()->enableAutomodHighlight.setValue(
                         value.toBool());
                 }
+                else if (rowIndex == HighlightRowIndexes::LowTrustRow)
+                {
+                    getSettings()->enableLowTrustHighlight.setValue(
+                        value.toBool());
+                }
                 else if (rowIndex == HighlightRowIndexes::AnnouncementRow)
                 {
                     getSettings()->enableAnnouncementHighlight.setValue(
@@ -564,6 +598,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                 else if (rowIndex == HighlightRowIndexes::AutomodRow)
                 {
                     getSettings()->showAutomodInMentions.setValue(
+                        value.toBool());
+                }
+                else if (rowIndex == HighlightRowIndexes::LowTrustRow)
+                {
+                    getSettings()->showLowTrustInMentions.setValue(
                         value.toBool());
                 }
             }
@@ -606,6 +645,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                     getSettings()->enableAutomodHighlightTaskbar.setValue(
                         value.toBool());
                 }
+                else if (rowIndex == HighlightRowIndexes::LowTrustRow)
+                {
+                    getSettings()->enableLowTrustHighlightTaskbar.setValue(
+                        value.toBool());
+                }
             }
         }
         break;
@@ -646,6 +690,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                     getSettings()->enableAutomodHighlightSound.setValue(
                         value.toBool());
                 }
+                else if (rowIndex == HighlightRowIndexes::LowTrustRow)
+                {
+                    getSettings()->enableLowTrustHighlightSound.setValue(
+                        value.toBool());
+                }
             }
         }
         break;
@@ -669,6 +718,10 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                         break;
                     case HighlightRowIndexes::AutomodRow:
                         settings->pingAutomodHighlight.setValue(value.toBool());
+                        break;
+                    case HighlightRowIndexes::LowTrustRow:
+                        settings->pingLowTrustHighlight.setValue(
+                            value.toBool());
                         break;
                     default:
                         break;
@@ -711,6 +764,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                 else if (rowIndex == HighlightRowIndexes::AutomodRow)
                 {
                     getSettings()->automodHighlightSoundUrl.setValue(
+                        value.toString());
+                }
+                else if (rowIndex == HighlightRowIndexes::LowTrustRow)
+                {
+                    getSettings()->lowTrustHighlightSoundUrl.setValue(
                         value.toString());
                 }
             }
@@ -774,6 +832,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                 {
                     setColor(getSettings()->raiderHighlightColor,
                              ColorType::RaiderHighlight);
+                }
+                else if (rowIndex == HighlightRowIndexes::LowTrustRow)
+                {
+                    setColor(getSettings()->lowTrustHighlightColor,
+                             ColorType::LowTrustHighlight);
                 }
             }
         }

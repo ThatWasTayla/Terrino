@@ -146,6 +146,10 @@ void ColorProvider::initTypeColorMap()
               getSettings()->announcementHighlightColor,
               HighlightPhrase::FALLBACK_ANNOUNCEMENT_HIGHLIGHT_COLOR);
 
+    initColor(ColorType::LowTrustHighlight,
+              getSettings()->lowTrustHighlightColor,
+              HighlightPhrase::FALLBACK_LOW_TRUST_HIGHLIGHT_COLOR);
+
     initColor(ColorType::RaiderHighlight, getSettings()->raiderHighlightColor,
               HighlightPhrase::FALLBACK_RAIDER_HIGHLIGHT_COLOR);
 

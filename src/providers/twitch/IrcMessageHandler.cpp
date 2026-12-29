@@ -1458,6 +1458,7 @@ void IrcMessageHandler::addMessage(Communi::IrcMessage *message,
         chan->applyMonitoredStatus(msg);
         chan->applyRaiderStatus(msg);
         chan->applyAccountAge(msg);
+        const bool monitored = msg->flags.has(MessageFlag::MonitoredMessage);
         sink.applySimilarityFilters(msg);
 
         if (!msg->flags.has(MessageFlag::Similar) ||
@@ -1490,6 +1491,10 @@ void IrcMessageHandler::addMessage(Communi::IrcMessage *message,
                 }
 
                 sink.addMessage(msg, MessageContext::Original);
+                if (monitored)
+                {
+                    chan->notifyLowTrustMessage(msg);
+                }
             });
         chan->addRecentChatter(msg->displayName);
         if (&sink == static_cast<MessageSink *>(chan) ||

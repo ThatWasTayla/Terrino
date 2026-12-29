@@ -94,7 +94,7 @@ QString commandUsage(const QString &command)
         {"/mods", ""},
         {"/monitor", "<username>"},
         {"/namehistory", "<username>"},
-        {"/nuke", "<text> <timeout duration|ban|delete> <range>"},
+        {"/nuke", "<text> <timeout duration|ban|delete> <range> [reason]"},
         {"/openurl", "<url> [--incognito|--no-incognito]"},
         {"/pin", "<messageid/message/username>"},
         {"/poll", ""},

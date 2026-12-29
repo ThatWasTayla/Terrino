@@ -26,6 +26,7 @@
 #include "providers/bttv/BttvEmotes.hpp"
 #include "providers/bttv/BttvLiveUpdates.hpp"
 #include "providers/bttv/liveupdates/BttvLiveUpdateMessages.hpp"
+#include "providers/colors/ColorProvider.hpp"
 #include "providers/emoji/Emojis.hpp"
 #include "providers/ffz/FfzBadges.hpp"
 #include "providers/ffz/FfzEmotes.hpp"
@@ -6715,8 +6716,45 @@ void TwitchChannel::markMonitoredMessage(const QString &messageId,
             auto replacement = original->clone();
             this->applyMonitoredStatus(replacement);
             this->replaceMessage(original, replacement);
+            this->notifyLowTrustMessage(replacement);
         }
     }
+}
+
+void TwitchChannel::notifyLowTrustMessage(const MessagePtr &message)
+{
+    const auto *settings = getSettings();
+    if (!message || !settings->enableLowTrustHighlight ||
+        message->flags.has(MessageFlag::RecentMessage) ||
+        !(message->flags.has(MessageFlag::MonitoredMessage) ||
+          message->flags.has(MessageFlag::RestrictedMessage)))
+    {
+        return;
+    }
+    // Don't bring back on stream what streamer mode hides from the chat
+    if (message->flags.has(MessageFlag::RestrictedMessage) &&
+        getApp()->getStreamerMode()->shouldHideRestrictedUsers())
+    {
+        return;
+    }
+    // Other highlights may have put it there already
+    const bool inMentions = message->flags.has(MessageFlag::Highlighted) &&
+                            message->flags.has(MessageFlag::ShowInMentions);
+    if (settings->showLowTrustInMentions && !inMentions)
+    {
+        getApp()->getTwitch()->getMentionsChannel()->addMessage(
+            message, MessageContext::Repost);
+    }
+    MessageBuilder::triggerHighlights(
+        this, message,
+        HighlightAlert{
+            .customSound = QUrl(settings->lowTrustHighlightSoundUrl.getValue()),
+            .playSound = settings->enableLowTrustHighlightSound,
+            .windowAlert = settings->enableLowTrustHighlightTaskbar,
+            .isPing = settings->pingLowTrustHighlight,
+            .pingColor =
+                *ColorProvider::instance().color(ColorType::LowTrustHighlight),
+        });
 }
 
 void TwitchChannel::applyMonitoredStatus(const MessagePtrMut &message) const
