@@ -1964,6 +1964,15 @@ MoltorinoPage::MoltorinoPage()
         "chosen end of the queue. Scrolling away pauses automatic scrolling "
         "until you return to that end.");
 
+    SettingWidget::checkbox("Keep approved and denied messages",
+                            s.autoModReviewKeepResolved)
+        ->setTooltip(
+            "Keep messages in the AutoMod tab after they've been approved or "
+            "denied, marked with what happened, instead of clearing them "
+            "away. Only messages still waiting are counted in the channel "
+            "picker.")
+        ->addTo(*this->moderationView_);
+
     SettingWidget::checkbox("Show keyboard shortcuts",
                             s.autoModReviewShowShortcutHints)
         ->setTooltip(

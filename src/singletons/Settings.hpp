@@ -1314,6 +1314,8 @@ public:
         "/moltorino/moderation/autoModReview/showReason", true};
     BoolSetting autoModReviewShowContext{
         "/moltorino/moderation/autoModReview/showContext", true};
+    BoolSetting autoModReviewKeepResolved{
+        "/terrino/moderation/autoModReview/keepResolved", false};
     BoolSetting autoModReviewShowShortcutHints{
         "/moltorino/moderation/autoModReview/showShortcutHints", false};
 

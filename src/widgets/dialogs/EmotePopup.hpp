@@ -25,6 +25,7 @@ class Notebook;
 class TwitchChannel;
 class KickChannel;
 class YouTubeChannel;
+class GifPicker;
 class BilibiliChannel;
 
 class EmotePopup : public BasePopup
@@ -51,6 +52,11 @@ private:
     ChannelView *subEmotesView_{};
     ChannelView *viewEmojis_{};
     ChannelView *favouritesView_{};
+    /// The GIFs tab. Holds a GifPicker for the current Twitch channel, made
+    /// when the tab is first opened
+    QWidget *gifPage_{};
+    GifPicker *gifPicker_{};
+    void populateGifs();
 
     ChannelView *searchView_{};
 

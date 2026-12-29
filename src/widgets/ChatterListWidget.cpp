@@ -28,6 +28,7 @@
 #include <QAbstractListModel>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QHBoxLayout>
 #include <QItemSelectionModel>
@@ -1353,19 +1354,40 @@ public:
         QObject::connect(this->refresh, &QPushButton::clicked, this->q, [this] {
             this->reload(true);
         });
-        QObject::connect(
-            this->list, &QListView::activated, this->q,
-            [this](const QModelIndex &index) {
-                const auto login = index.data(LoginRole).toString();
-                if (!login.isEmpty())
-                {
-                    this->q->userClicked(login,
-                                         static_cast<MessagePlatform>(
-                                             index.data(PlatformRole).toInt()),
-                                         index.data(ChannelNameRole).toString(),
-                                         index.data(UserIdRole).toString());
-                }
-            });
+        // From Chillerino: a single click on a name opens their usercard.
+        // Enter still works, and a double click doesn't open it twice.
+        auto openUser = [this](const QModelIndex &index) {
+            const auto login = index.data(LoginRole).toString();
+            if (login.isEmpty())
+            {
+                return;
+            }
+            if (this->lastOpened.isValid() && this->lastOpenedLogin == login &&
+                this->lastOpened.elapsed() < 600)
+            {
+                return;
+            }
+            this->lastOpened.start();
+            this->lastOpenedLogin = login;
+            this->q->userClicked(
+                login,
+                static_cast<MessagePlatform>(index.data(PlatformRole).toInt()),
+                index.data(ChannelNameRole).toString(),
+                index.data(UserIdRole).toString());
+        };
+        QObject::connect(this->list, &QListView::clicked, this->q, openUser);
+        QObject::connect(this->list, &QListView::activated, this->q, openUser);
+        QObject::connect(this->list, &QListView::entered, this->q,
+                         [this](const QModelIndex &index) {
+                             this->list->viewport()->setCursor(
+                                 index.data(LoginRole).toString().isEmpty()
+                                     ? Qt::ArrowCursor
+                                     : Qt::PointingHandCursor);
+                         });
+        QObject::connect(this->list, &QListView::viewportEntered, this->q,
+                         [this] {
+                             this->list->viewport()->setCursor(Qt::ArrowCursor);
+                         });
 
         this->liveUpdate.setSingleShot(true);
         this->liveUpdate.setInterval(1200);
@@ -2147,6 +2169,8 @@ public:
     QLabel *counts = nullptr;
     QLabel *sources = nullptr;
     QListView *list = nullptr;
+    QElapsedTimer lastOpened;
+    QString lastOpenedLogin;
     QTimer liveUpdate;
     QTimer searchUpdate;
     QTimer statusAnimation;

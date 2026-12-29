@@ -34,6 +34,7 @@
 #include "util/Helpers.hpp"
 #include "util/MemoryReclaimer.hpp"
 #include "util/QStringHash.hpp"
+#include "widgets/dialogs/GifPickerDialog.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/Notebook.hpp"
 #include "widgets/Scrollbar.hpp"
@@ -41,12 +42,14 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QMenu>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QSet>
 #include <QStringBuilder>
 #include <QTabWidget>
+#include <QVBoxLayout>
 
 #include <algorithm>
 #include <iterator>
@@ -628,6 +631,11 @@ EmotePopup::EmotePopup(QWidget *parent)
     this->globalEmotesView_ = makeView("Global");
     this->viewEmojis_ = makeView("Emojis");
 
+    this->gifPage_ = new QWidget;
+    auto *gifLayout = new QVBoxLayout(this->gifPage_);
+    gifLayout->setContentsMargins(0, 0, 0, 0);
+    this->notebook_->addPage(this->gifPage_, "GIFs");
+
     this->notebook_->select(this->subEmotesView_);
 
     this->addShortcuts();
@@ -855,6 +863,26 @@ void EmotePopup::loadChannel(ChannelPtr channel)
     this->searchView_->setChannel(makeEmoteChannel());
     this->favouritesView_->setChannel(makeEmoteChannel());
 
+    // The GIFs tab is made again for the new channel when it's next opened
+    if (this->gifPicker_ != nullptr &&
+        this->gifPicker_->channel() != this->twitchChannel_)
+    {
+        this->gifPicker_->hide();
+        this->gifPicker_->deleteLater();
+        this->gifPicker_ = nullptr;
+    }
+    if (this->gifPage_ != nullptr && this->gifPicker_ == nullptr)
+    {
+        while (auto *item = this->gifPage_->layout()->takeAt(0))
+        {
+            if (auto *widget = item->widget())
+            {
+                widget->deleteLater();
+            }
+            delete item;
+        }
+    }
+
     if (!this->channel_)
     {
         this->setWindowTitle("Emotes");
@@ -1066,6 +1094,35 @@ void EmotePopup::loadTabIfNeeded(QWidget *page)
     {
         this->populateFavourites();
     }
+    else if (page == this->gifPage_)
+    {
+        this->populateGifs();
+    }
+}
+
+void EmotePopup::populateGifs()
+{
+    auto *layout = this->gifPage_->layout();
+    if (this->gifPicker_ != nullptr || layout->count() > 0)
+    {
+        return;
+    }
+
+    if (this->twitchChannel_ == nullptr)
+    {
+        auto *label = new QLabel("GIFs can only be sent in Twitch chats.");
+        label->setAlignment(Qt::AlignCenter);
+        label->setWordWrap(true);
+        layout->addWidget(label);
+        return;
+    }
+
+    this->gifPicker_ = new GifPicker(this->twitchChannel_, this->gifPage_);
+    this->gifPicker_->onSent = [this] {
+        this->close();
+    };
+    layout->addWidget(this->gifPicker_);
+    this->gifPicker_->focusSearch();
 }
 
 void EmotePopup::populateChannelEmotes()
