@@ -234,6 +234,8 @@ set(SOURCE_FILES
         controllers/highlights/BadgeHighlightModel.hpp
         controllers/highlights/ChattyHighlightImport.cpp
         controllers/highlights/ChattyHighlightImport.hpp
+        controllers/highlights/FilterHighlights.cpp
+        controllers/highlights/FilterHighlights.hpp
         controllers/highlights/HighlightBadge.cpp
         controllers/highlights/HighlightBadge.hpp
         controllers/highlights/HighlightBlacklistModel.cpp
@@ -633,6 +635,8 @@ set(SOURCE_FILES
         providers/seventv/eventapi/Subscription.cpp
         providers/seventv/eventapi/Subscription.hpp
 
+        providers/twitch/AccountAgeCache.cpp
+        providers/twitch/AccountAgeCache.hpp
         providers/twitch/ActivityChannel.cpp
         providers/twitch/ActivityChannel.hpp
         providers/twitch/ActivityFeed.cpp

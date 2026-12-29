@@ -222,6 +222,8 @@ WindowManager::WindowManager(const Args &appArgs_, const Paths &paths,
     this->forceLayoutChannelViewsListener.add(
         settings.highlightedUsers.delayedItemsChanged);
     this->forceLayoutChannelViewsListener.add(
+        settings.highlightedFilters.delayedItemsChanged);
+    this->forceLayoutChannelViewsListener.add(
         settings.highlightedBadges.delayedItemsChanged);
 
     this->forceLayoutChannelViewsListener.add(

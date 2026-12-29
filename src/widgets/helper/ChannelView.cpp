@@ -42,6 +42,7 @@
 #include "providers/tiktok/TikTokChatServer.hpp"
 #include "providers/tiktok/TikTokMessageBuilder.hpp"
 #include "providers/translation/Translator.hpp"
+#include "providers/twitch/AccountAgeCache.hpp"
 #include "providers/twitch/ActivityChannel.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
@@ -1826,6 +1827,18 @@ ChannelView::ChannelView(InternalCtor /*tag*/, QWidget *parent, Split *split,
                                     getSettings()->overlayBackgroundOpacity);
     this->messagePreferences_.connectSettings(getSettings(),
                                               this->signalHolder_);
+
+    // From Chillerino: account ages arrive after messages do, so re-check
+    // filtered splits
+    this->signalHolder_.managedConnect(
+        AccountAgeCache::instance().updated, [this] {
+            if (this->channelFilters_ &&
+                (this->channelFilters_->mentions(u"author.account_age") ||
+                 this->channelFilters_->mentions(u"author.new_account")))
+            {
+                this->refilterMessages();
+            }
+        });
 
     const auto refilterAutoMod = [this](auto, auto) {
         if (this->underlyingChannel_ &&

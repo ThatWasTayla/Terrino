@@ -5,6 +5,7 @@
 #include "controllers/filters/lang/Filter.hpp"
 #include "messages/Message.hpp"
 #include "messages/MessageFlag.hpp"
+#include "providers/twitch/AccountAgeCache.hpp"
 #include "providers/twitch/TwitchBadge.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
@@ -111,6 +112,15 @@ bool flagAccessor(RunContext ctx)
     return ctx.message->flags.has(Flag);
 }
 
+int accountAgeDays(const Message &message)
+{
+    if (message.platform != MessagePlatform::AnyOrTwitch)
+    {
+        return -1;
+    }
+    return AccountAgeCache::instance().ageDays(message.userID);
+}
+
 using AccessorMap = std::map<QString, std::pair<Type, Accessor>>;
 const AccessorMap &accessorMap()
 {
@@ -167,6 +177,26 @@ const AccessorMap &accessorMap()
                             return it.key_ == u"subscriber" ||
                                    it.key_ == u"founder";
                         });
+                },
+            },
+        },
+        // From Chillerino: only for Twitch, unknown until Twitch has answered
+        {
+            u"author.account_age"_s,
+            {
+                Type::Int,
+                [](RunContext ctx) {
+                    return accountAgeDays(*ctx.message);
+                },
+            },
+        },
+        {
+            u"author.new_account"_s,
+            {
+                Type::Bool,
+                [](RunContext ctx) {
+                    const auto days = accountAgeDays(*ctx.message);
+                    return days >= 0 && days < 7;
                 },
             },
         },

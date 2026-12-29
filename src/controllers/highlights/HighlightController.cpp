@@ -761,25 +761,10 @@ void HighlightController::rebuildChecks(Settings &settings)
     rebuildBadgeHighlights(settings, *checks);
 }
 
-std::pair<bool, HighlightResult> HighlightController::check(
-    const MessageParseArgs &args, const std::vector<TwitchBadge> &twitchBadges,
-    const QString &senderName, const QString &originalMessage,
-    const MessageFlags &messageFlags, MessagePlatform platform,
-    const QString &senderID, const QString &channelName,
-    bool forceMatchRanges) const
+bool HighlightController::isOwnMessage(MessagePlatform platform,
+                                       const QString &senderName,
+                                       const QString &senderID)
 {
-    bool highlighted = false;
-    auto result = HighlightResult::emptyResult();
-
-    if (auto *hiddenUsers = getApp()->getHiddenUsers();
-        hiddenUsers && hiddenUsers->shouldSuppressHighlights(
-                           platform, senderID, senderName, originalMessage))
-    {
-        return {false, result};
-    }
-
-    const auto checks = this->checks_.accessConst();
-
     bool self = false;
     switch (platform)
     {
@@ -807,6 +792,29 @@ std::pair<bool, HighlightResult> HighlightController::check(
         }
         break;
     }
+    return self;
+}
+
+std::pair<bool, HighlightResult> HighlightController::check(
+    const MessageParseArgs &args, const std::vector<TwitchBadge> &twitchBadges,
+    const QString &senderName, const QString &originalMessage,
+    const MessageFlags &messageFlags, MessagePlatform platform,
+    const QString &senderID, const QString &channelName,
+    bool forceMatchRanges) const
+{
+    bool highlighted = false;
+    auto result = HighlightResult::emptyResult();
+
+    if (auto *hiddenUsers = getApp()->getHiddenUsers();
+        hiddenUsers && hiddenUsers->shouldSuppressHighlights(
+                           platform, senderID, senderName, originalMessage))
+    {
+        return {false, result};
+    }
+
+    const auto checks = this->checks_.accessConst();
+
+    const bool self = isOwnMessage(platform, senderName, senderID);
 
     const auto normalizedChannelName =
         normalizeHighlightChannelName(channelName);
@@ -880,5 +888,4 @@ std::pair<bool, HighlightResult> HighlightController::check(
 
     return {highlighted, result};
 }
-
 }

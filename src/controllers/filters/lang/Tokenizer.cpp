@@ -29,6 +29,8 @@ const QMap<QString, QString> VALID_IDENTIFIERS_MAP{
     {"author.no_color", "author has no color?"},
     {"author.subbed", "author subscribed?"},
     {"author.sub_length", "author sub length"},
+    {"author.account_age", "author account age in days (-1 if unknown)"},
+    {"author.new_account", "author account less than 7 days old?"},
     {"bits.amount", "bits cheered"},
     {"channel.name", "channel name"},
     {"channel.watching", "/watching channel?"},

@@ -1429,6 +1429,9 @@ private:
         {"/highlighting/highlights"};
     ChatterinoSetting<std::vector<HighlightPhrase>> highlightedUsersSetting = {
         "/highlighting/users"};
+    /// From Chillerino: highlights whose pattern is a filter
+    ChatterinoSetting<std::vector<HighlightPhrase>> highlightedFiltersSetting =
+        {"/terrino/highlighting/filters"};
     ChatterinoSetting<std::vector<HighlightWordList>>
         highlightWordListsSetting = {"/highlighting/wordLists"};
     ChatterinoSetting<std::vector<HighlightBadge>> highlightedBadgesSetting = {
@@ -1459,6 +1462,7 @@ private:
 public:
     SignalVector<HighlightPhrase> highlightedMessages;
     SignalVector<HighlightPhrase> highlightedUsers;
+    SignalVector<HighlightPhrase> highlightedFilters;
     SignalVector<HighlightWordList> highlightWordLists;
     SignalVector<HighlightBadge> highlightedBadges;
     SignalVector<HighlightBlacklistUser> blacklistedUsers;

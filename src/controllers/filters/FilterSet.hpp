@@ -30,6 +30,8 @@ public:
 
     bool filter(const MessagePtr &m, ChannelPtr channel) const;
     const QList<QUuid> filterIds() const;
+    /// Whether the text of any filter in the set contains `text`
+    bool mentions(QStringView text) const;
 
 private:
     QMap<QUuid, FilterRecordPtr> filters_;

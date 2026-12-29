@@ -47,6 +47,11 @@ QSet<QColor> ColorProvider::recentColors() const
         retVal.insert(*userHl.getColor());
     }
 
+    for (const auto &filterHl : getSettings()->highlightedFilters)
+    {
+        retVal.insert(*filterHl.getColor());
+    }
+
     // Insert preset highlight colors
     retVal.insert(*this->color(ColorType::SelfHighlight));
     retVal.insert(*this->color(ColorType::Subscription));

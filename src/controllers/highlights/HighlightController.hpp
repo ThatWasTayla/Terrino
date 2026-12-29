@@ -34,6 +34,12 @@ class HighlightController final
 public:
     HighlightController(Settings &settings, AccountController *accounts);
 
+    /// Whether the message was sent by the account that's logged in on its
+    /// platform
+    [[nodiscard]] static bool isOwnMessage(MessagePlatform platform,
+                                           const QString &senderName,
+                                           const QString &senderID);
+
     [[nodiscard]] std::pair<bool, HighlightResult> check(
         const MessageParseArgs &args,
         const std::vector<TwitchBadge> &twitchBadges, const QString &senderName,

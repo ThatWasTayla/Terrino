@@ -5,6 +5,7 @@
 #include "common/Channel.hpp"
 
 #include "Application.hpp"
+#include "controllers/highlights/FilterHighlights.hpp"
 #include "messages/Emote.hpp"
 #include "messages/Message.hpp"
 #include "messages/MessageBuilder.hpp"
@@ -146,6 +147,13 @@ void Channel::addMessage(MessagePtr message, MessageContext context,
         return;
     }
 
+    // From Chillerino: highlights with a filter as their rule
+    std::optional<FilterHighlightResult> filterHighlight;
+    if (context == MessageContext::Original && !message->frozen)
+    {
+        filterHighlight = applyFilterHighlights(this, message);
+    }
+
     message->freeze();
 
     MessagePtr deleted;
@@ -173,6 +181,11 @@ void Channel::addMessage(MessagePtr message, MessageContext context,
     }
 
     this->messageAppended.invoke(message, overridingFlags);
+
+    if (filterHighlight)
+    {
+        triggerFilterHighlight(this, message, *filterHighlight);
+    }
 }
 
 void Channel::addSystemMessage(const QString &contents, MessageFlags extraFlags)
