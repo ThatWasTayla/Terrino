@@ -950,6 +950,8 @@ set(SOURCE_FILES
         widgets/buttons/TitlebarButtons.cpp
         widgets/buttons/TitlebarButtons.hpp
 
+        widgets/dialogs/ToolPopups.cpp
+        widgets/dialogs/ToolPopups.hpp
         widgets/dialogs/BadgePickerDialog.cpp
         widgets/dialogs/BadgePickerDialog.hpp
         widgets/dialogs/ChannelFilterEditorDialog.cpp

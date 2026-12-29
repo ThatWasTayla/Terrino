@@ -66,6 +66,8 @@ public:
 
     ChannelView &getChannelView();
     SplitInput &getInput();
+    void openEmotes();
+    void openSearchAllTabs();
     bool hasVisibleBanner() const;
 
     IndirectChannel getIndirectChannel();

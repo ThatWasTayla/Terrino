@@ -65,6 +65,7 @@
 #include "util/PostToThread.hpp"
 #include "util/QStringHash.hpp"
 #include "util/Variant.hpp"
+#include "widgets/dialogs/ToolPopups.hpp"
 #include "widgets/helper/PingPopup.hpp"
 #include "widgets/Window.hpp"
 
@@ -393,7 +394,11 @@ void actuallyTriggerHighlights(const QString &channelName, bool playSound,
 
     if (playSound && resolveFocus)
     {
-        QUrl soundUrl = customSoundUrl;
+        QUrl soundUrl = tools::channelSoundFor(channelName);
+        if (soundUrl.isEmpty())
+        {
+            soundUrl = customSoundUrl;
+        }
         if (soundUrl.isEmpty())
         {
             soundUrl = getFallbackHighlightSound();

@@ -68,6 +68,7 @@
 #include "widgets/dialogs/ModerationReportDialog.hpp"
 #include "widgets/dialogs/ReplyThreadPopup.hpp"
 #include "widgets/dialogs/SettingsDialog.hpp"
+#include "widgets/dialogs/ToolPopups.hpp"
 #include "widgets/dialogs/UserInfoPopup.hpp"
 #include "widgets/helper/ScrollbarHighlight.hpp"
 #include "widgets/helper/SearchPopup.hpp"
@@ -7330,6 +7331,14 @@ void ChannelView::addContextMenuItems(
     this->addMessageContextMenuItems(menu, layout);
 
     this->addUsernameContextMenuItems(menu, hoveredElement, layout);
+    // Right-clicking a username usually mentions them instead of opening this
+    // menu, so presets also apply to whoever wrote the clicked message.
+    const bool onUserLink = hoveredElement != nullptr &&
+                            hoveredElement->getLink().type == Link::UserInfo &&
+                            !hoveredElement->getLink().value.startsWith(u"id:");
+    tools::addModPresetsToMenu(menu, channel,
+                               onUserLink ? hoveredElement->getLink().value
+                                          : layout->getMessage()->loginName);
 
     // Add Twitch-specific link options if the element clicked contains a link detected as a Twitch username
     this->addTwitchLinkContextMenuItems(menu, hoveredElement);
@@ -7376,6 +7385,12 @@ void ChannelView::addMessageContextMenuItems(QMenu *menu,
                     [copyString = std::move(messageCopyString)] {
                         crossPlatformCopy(copyString);
                     });
+    if (!layout->getMessage()->loginName.isEmpty())
+    {
+        menu->addAction("Sa&ve message", [message = layout->getMessagePtr()] {
+            tools::saveMessage(message);
+        });
+    }
 
     QString fullMessageCopyString;
     layout->addSelectionText(fullMessageCopyString, 0, INT_MAX,

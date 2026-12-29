@@ -3267,6 +3267,19 @@ QList<QUuid> Split::getFilters() const
     return this->view_->getFilterIds();
 }
 
+void Split::openEmotes()
+{
+    if (auto *input = this->ensureInput())
+    {
+        input->openEmotePopup();
+    }
+}
+
+void Split::openSearchAllTabs()
+{
+    this->showSearch(false);
+}
+
 void Split::showSearch(bool singleChannel)
 {
     auto *popup = new SearchPopup(this, this);

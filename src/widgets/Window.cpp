@@ -25,6 +25,7 @@
 #include "widgets/buttons/TitlebarButton.hpp"
 #include "widgets/dialogs/SettingsDialog.hpp"
 #include "widgets/dialogs/switcher/QuickSwitcherPopup.hpp"
+#include "widgets/dialogs/ToolPopups.hpp"
 #include "widgets/dialogs/UpdateDialog.hpp"
 #include "widgets/dialogs/WelcomeDialog.hpp"
 #include "widgets/FollowedChannelsWindow.hpp"
@@ -667,6 +668,11 @@ void Window::addShortcuts()
          [this](std::vector<QString>) -> QString {
              auto *quickSwitcher = new QuickSwitcherPopup(this);
              quickSwitcher->show();
+             return "";
+         }},
+        {"openCommandPalette",
+         [](std::vector<QString>) -> QString {
+             tools::showCommandPalette(nullptr);
              return "";
          }},
         {"openFollowedChannels",

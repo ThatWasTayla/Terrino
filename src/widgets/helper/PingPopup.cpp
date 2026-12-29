@@ -12,13 +12,10 @@
 #include "providers/twitch/api/Helix.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/StreamerMode.hpp"
-#include "singletons/WindowManager.hpp"
+#include "widgets/dialogs/ToolPopups.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/helper/Transitions.hpp"
-#include "widgets/Notebook.hpp"
 #include "widgets/splits/Split.hpp"
-#include "widgets/splits/SplitContainer.hpp"
-#include "widgets/Window.hpp"
 
 #include <QBuffer>
 #include <QElapsedTimer>
@@ -138,18 +135,6 @@ double chosenScale()
         return 1.5;
     }
     return 1.0;
-}
-
-/// The chat that's selected in the window used last
-Split *currentSplit()
-{
-    auto *window = getApp()->getWindows()->getLastSelectedWindow();
-    if (window == nullptr)
-    {
-        return nullptr;
-    }
-    auto *page = window->getNotebook().getSelectedPage();
-    return page != nullptr ? page->getSelectedSplit() : nullptr;
 }
 
 double smooth(double t)
@@ -1359,7 +1344,7 @@ void showPingPopup(const QString &sender, const QString &channel,
 
     if (settings->pingPopupInChat)
     {
-        auto *split = currentSplit();
+        auto *split = tools::currentSplit();
         if (split != nullptr && split->isVisible() &&
             !split->window()->isMinimized())
         {

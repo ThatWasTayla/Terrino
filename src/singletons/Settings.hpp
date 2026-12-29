@@ -1507,6 +1507,23 @@ public:
     QStringSetting layoutGearPlace{"/terrino/layout/gear", "right"};
     QStringSetting layoutTitlePlace{"/terrino/layout/title", "left"};
 
+    // From Chillerino: the Tools menu
+    ChatterinoSetting<QStringList> quickPhrases = {"/terrino/quickPhrases", {}};
+    /// "Name = /command {user} ..."
+    ChatterinoSetting<QStringList> modPresets = {
+        "/terrino/modPresets",
+        {
+            "Timeout 10 minutes = /timeout {user} 600",
+            "Timeout 1 hour = /timeout {user} 3600",
+            "Ban = /ban {user}",
+            "Warn = /warn {user} Please follow the rules",
+        },
+    };
+    /// "channel<tab>path of the sound"
+    ChatterinoSetting<QStringList> channelSounds = {"/terrino/channelSounds",
+                                                    {}};
+    QSizeSetting toolPopupSize = {"/appearance/popups/tools", {}};
+
     // From Chillerino: glide and fade instead of switching instantly
     BoolSetting smoothAnimations{"/terrino/smoothAnimations", true};
 

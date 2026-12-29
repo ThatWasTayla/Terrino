@@ -46,6 +46,7 @@
 #include "widgets/dialogs/ChatAutomationDialog.hpp"
 #include "widgets/dialogs/ClipBrowser.hpp"
 #include "widgets/dialogs/SettingsDialog.hpp"
+#include "widgets/dialogs/ToolPopups.hpp"
 #include "widgets/helper/AutoModReviewBar.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/helper/CommonTexts.hpp"
@@ -940,6 +941,7 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
             }
             window->showFollowedChannels();
         });
+    tools::addToolsMenu(menu.get(), this->split_);
     menu->addSeparator();
 
     auto selected = this->split_->getSelectedChannel();

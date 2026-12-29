@@ -64,6 +64,7 @@
 #include "util/QStringHash.hpp"
 #include "util/Twitch.hpp"
 #include "widgets/dialogs/ClipBrowser.hpp"
+#include "widgets/dialogs/ToolPopups.hpp"
 
 #include <QString>
 #include <QStringBuilder>
@@ -554,6 +555,39 @@ CommandController::CommandController(const Paths &paths)
     this->registerCommand("/clip", &commands::clip);
     this->registerCommand("/clips", &commands::openClipBrowser);
 
+    this->registerCommand("/saved",
+                          [](const QStringList &, ChannelPtr) -> QString {
+                              tools::showSavedMessages(nullptr);
+                              return "";
+                          });
+    this->registerCommand("/phrases",
+                          [](const QStringList &, ChannelPtr) -> QString {
+                              tools::showQuickPhrases(nullptr);
+                              return "";
+                          });
+    this->registerCommand("/chatstats",
+                          [](const QStringList &, ChannelPtr) -> QString {
+                              tools::showChatStats(nullptr);
+                              return "";
+                          });
+    this->registerCommand("/modhistory",
+                          [](const QStringList &, ChannelPtr) -> QString {
+                              tools::showModHistory(nullptr);
+                              return "";
+                          });
+    this->registerCommand("/palette",
+                          [](const QStringList &, ChannelPtr) -> QString {
+                              tools::showCommandPalette(nullptr);
+                              return "";
+                          });
+    this->registerCommand(
+        "/sharestreak",
+        [](const QStringList &words, ChannelPtr channel) -> QString {
+            // "/sharestreak 10 in a row!" shares it with that message
+            tools::shareWatchStreakIn(channel, words.mid(1).join(' '));
+            return "";
+        });
+
     this->registerCommand("/marker", &commands::marker);
 
     this->registerCommand("/streamlink", &commands::streamlink);
@@ -836,6 +870,8 @@ QString CommandController::execCommand(const QString &textNoEmoji,
 
     if (!dryRun)
     {
+        tools::recordModCommand(words, channel);
+
         // check if command exists
         const auto it = this->commands_.find(commandName);
         if (it != this->commands_.end())
