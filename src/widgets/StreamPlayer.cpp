@@ -11,6 +11,7 @@
 #include "common/network/NetworkRequest.hpp"
 #include "common/network/NetworkResult.hpp"
 #include "controllers/commands/CommandContext.hpp"
+#include "providers/bilibili/BilibiliChannel.hpp"
 #include "providers/kick/KickApi.hpp"
 #include "providers/kick/KickChatServer.hpp"
 #include "providers/moltorino/MoltorinoAuth.hpp"
@@ -286,6 +287,10 @@ bool StreamPlayerWindow::showForChannel(const Channel &channel)
             StreamPlayerWindow::showFor(StreamPlatform::TikTok,
                                         channel.getName());
             return true;
+        case Channel::Type::Bilibili:
+            StreamPlayerWindow::showFor(StreamPlatform::Bilibili,
+                                        channel.getName());
+            return true;
         default:
             return false;
     }
@@ -308,6 +313,9 @@ StreamPlayerWindow *StreamPlayerWindow::createEmbedded(const Channel &channel,
             break;
         case Channel::Type::TikTok:
             platform = StreamPlatform::TikTok;
+            break;
+        case Channel::Type::Bilibili:
+            platform = StreamPlatform::Bilibili;
             break;
         default:
             return nullptr;
@@ -718,6 +726,9 @@ void StreamPlayerWindow::startStream()
             return;
         case StreamPlatform::TikTok:
             this->resolveTikTok();
+            return;
+        case StreamPlatform::Bilibili:
+            this->resolveBilibili();
             return;
         case StreamPlatform::Twitch:
             break;
@@ -1290,6 +1301,105 @@ void StreamPlayerWindow::resolveTikTok()
         .execute();
 }
 
+void StreamPlayerWindow::resolveBilibili()
+{
+    const auto generation = ++this->generation_;
+    // Bilibili's video servers refuse requests from other sites
+    this->setHeaders(u"Referer: https://live.bilibili.com/"_s);
+    this->setStatus(u"Connecting to Bilibili room "_s + this->login_ +
+                    u"..."_s);
+    QUrl url(
+        u"https://api.live.bilibili.com/xlive/web-room/v2/index/getRoomPlayInfo"_s);
+    url.setQuery(QUrlQuery{
+        {u"room_id"_s, this->login_},
+        {u"protocol"_s, u"0,1"_s},
+        {u"format"_s, u"0,1,2"_s},
+        {u"codec"_s, u"0"_s},
+        {u"qn"_s, u"10000"_s},
+        {u"platform"_s, u"web"_s},
+        {u"ptype"_s, u"8"_s},
+    });
+    NetworkRequest(url)
+        .manualCookies()
+        .caller(this)
+        .timeout(15000)
+        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                              "AppleWebKit/537.36 (KHTML, like Gecko) "
+                              "Chrome/131.0.0.0 Safari/537.36")
+        .header("Referer", "https://live.bilibili.com/")
+        .onSuccess([this, generation](const NetworkResult &result) {
+            if (generation != this->generation_)
+            {
+                return;
+            }
+            const auto data = result.parseJson()["data"_L1].toObject();
+            if (data["live_status"_L1].toInt() != 1)
+            {
+                this->retryLater(u"Bilibili room "_s + this->login_ +
+                                 u" isn't live right now. Checking again "
+                                 u"every 20 seconds."_s);
+                return;
+            }
+            const auto playurl =
+                data["playurl_info"_L1]["playurl"_L1].toObject();
+            QHash<int, QString> qualityNames;
+            for (const auto &item : playurl["g_qn_desc"_L1].toArray())
+            {
+                qualityNames.insert(item["qn"_L1].toInt(),
+                                    item["desc"_L1].toString());
+            }
+            // FLV first: Bilibili's HLS lists for anonymous viewers often
+            // stop after a segment, which ends playback
+            QString link;
+            QString name;
+            for (const auto &protocol : {u"http_stream"_s, u"http_hls"_s})
+            {
+                for (const auto &stream : playurl["stream"_L1].toArray())
+                {
+                    if (!link.isEmpty() ||
+                        stream["protocol_name"_L1].toString() != protocol)
+                    {
+                        continue;
+                    }
+                    for (const auto &format : stream["format"_L1].toArray())
+                    {
+                        for (const auto &codec : format["codec"_L1].toArray())
+                        {
+                            const auto infos = codec["url_info"_L1].toArray();
+                            if (!link.isEmpty() || infos.isEmpty() ||
+                                codec["codec_name"_L1].toString() != u"avc")
+                            {
+                                continue;
+                            }
+                            const auto info = infos.at(0).toObject();
+                            link = info["host"_L1].toString() +
+                                   codec["base_url"_L1].toString() +
+                                   info["extra"_L1].toString();
+                            name = qualityNames.value(
+                                codec["current_qn"_L1].toInt(), u"Source"_s);
+                        }
+                    }
+                }
+            }
+            if (link.isEmpty())
+            {
+                this->retryLater(u"Bilibili didn't give a stream link. Trying "
+                                 u"again soon."_s);
+                return;
+            }
+            this->setVariants({{.name = name, .group = name, .url = link}});
+        })
+        .onError([this, generation](const NetworkResult &result) {
+            if (generation == this->generation_)
+            {
+                this->retryLater(u"Couldn't reach Bilibili ("_s +
+                                 result.formatError() +
+                                 u"). Trying again soon."_s);
+            }
+        })
+        .execute();
+}
+
 void StreamPlayerWindow::playVariant(int index)
 {
     if (this->mpv_ == nullptr || index < 0 || index >= this->variants_.size())
@@ -1544,6 +1654,9 @@ std::shared_ptr<Channel> StreamPlayerWindow::chatChannel()
                 this->source_ ? this->source_
                               : getApp()->getTikTokChatServer()->getOrCreate(
                                     this->login_);
+            break;
+        case StreamPlatform::Bilibili:
+            this->chatChannel_ = BilibiliChannel::getOrCreate(this->login_);
             break;
     }
     return this->chatChannel_;
@@ -1941,6 +2054,16 @@ QString openStreamPlayer(const CommandContext &ctx)
             StreamPlayerWindow::showFor(StreamPlatform::YouTube, m.captured(1));
             return {};
         }
+        if (arg.startsWith(u"bilibili:"_s, Qt::CaseInsensitive) ||
+            arg.contains(u"live.bilibili.com"_s, Qt::CaseInsensitive))
+        {
+            const auto room = BilibiliChannel::normalizeRoom(arg);
+            if (!room.isEmpty())
+            {
+                StreamPlayerWindow::showFor(StreamPlatform::Bilibili, room);
+                return {};
+            }
+        }
         login = ctx.words.at(1);
         stripChannelName(login);
         while (login.startsWith(u'@'))
@@ -1965,8 +2088,8 @@ QString openStreamPlayer(const CommandContext &ctx)
             ctx.channel->addSystemMessage(
                 u"Usage: /player [channel] - Watch a stream in Terrino's "
                 u"player. Without a name, plays this chat's channel. For "
-                u"other sites use a link or kick:name, youtube:@handle "
-                u"or tiktok:name."_s);
+                u"other sites use a link or kick:name, youtube:@handle, "
+                u"tiktok:name or bilibili:room."_s);
         }
         return {};
     }

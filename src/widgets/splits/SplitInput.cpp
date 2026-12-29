@@ -21,6 +21,7 @@
 #include "messages/Image.hpp"
 #include "messages/Link.hpp"
 #include "messages/Message.hpp"
+#include "providers/bilibili/BilibiliChannel.hpp"
 #include "providers/bttv/BttvEmotes.hpp"
 #include "providers/ffz/FfzEmotes.hpp"
 #include "providers/kick/KickChannel.hpp"
@@ -994,6 +995,18 @@ EmotePtr findInputEmote(const ChannelPtr &channel, const QString &word)
         {
             const auto map = youtube->youtubeEmotes();
             if (map)
+            {
+                if (auto it = map->find(name); it != map->end())
+                {
+                    return it->second;
+                }
+            }
+        }
+        else if (auto *bilibili =
+                     dynamic_cast<BilibiliChannel *>(channel.get()))
+        {
+            for (const auto &map :
+                 {bilibili->bilibiliStickers(), bilibili->bilibiliEmotes()})
             {
                 if (auto it = map->find(name); it != map->end())
                 {
@@ -4415,7 +4428,8 @@ void SplitInput::openOutgoingTranslationMenu()
         channelType == Channel::Type::Twitch ||
         channelType == Channel::Type::Kick ||
         channelType == Channel::Type::YouTube ||
-        channelType == Channel::Type::TikTok;
+        channelType == Channel::Type::TikTok ||
+        channelType == Channel::Type::Bilibili;
     if (supportsAutoTranslation && !channelName.isEmpty())
     {
         menu->addSeparator();

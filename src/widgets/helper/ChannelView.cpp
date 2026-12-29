@@ -29,6 +29,7 @@
 #include "messages/MessageBuilder.hpp"
 #include "messages/MessageElement.hpp"
 #include "messages/MessageThread.hpp"
+#include "providers/bilibili/BilibiliChannel.hpp"
 #include "providers/colors/ColorProvider.hpp"
 #include "providers/emoji/Emojis.hpp"
 #include "providers/kick/KickAccount.hpp"
@@ -952,7 +953,8 @@ bool isAutoTranslatableChannel(const ChannelPtr &channel)
 
     const auto type = channel->getType();
     return type == Channel::Type::Twitch || type == Channel::Type::Kick ||
-           type == Channel::Type::YouTube || type == Channel::Type::TikTok;
+           type == Channel::Type::YouTube || type == Channel::Type::TikTok ||
+           type == Channel::Type::Bilibili;
 }
 
 bool isAutoTranslatableMessage(const MessagePtr &message)
@@ -997,6 +999,15 @@ bool isAutoTranslatableMessage(const MessagePtr &message)
             }
         }
         break;
+        case MessagePlatform::Bilibili:
+            // Not your own messages
+            if (BilibiliChannel::loggedInUid() != 0 &&
+                message->userID ==
+                    QString::number(BilibiliChannel::loggedInUid()))
+            {
+                return false;
+            }
+            break;
     }
 
     if (!currentUser.isEmpty() &&
@@ -7317,7 +7328,8 @@ void ChannelView::mouseReleaseEvent(QMouseEvent *event)
                     MessageElementFlag::Username))
             {
                 const auto &usernameLink = hoverLayoutElement->getLink();
-                if (layout->getMessage()->platform == MessagePlatform::TikTok)
+                if (layout->getMessage()->platform == MessagePlatform::TikTok ||
+                    layout->getMessage()->platform == MessagePlatform::Bilibili)
                 {
                     this->handleLinkClick(event, usernameLink, layout.get());
                     return;
@@ -8233,6 +8245,26 @@ void ChannelView::addUsernameContextMenuItems(
         return;
     }
 
+    if (layout->getMessage()->platform == MessagePlatform::Bilibili)
+    {
+        const auto message = layout->getMessagePtr();
+        menu->addSeparator();
+        menu->addAction("Copy Bilibili &name", [message] {
+            crossPlatformCopy(message->displayName);
+        });
+        if (!message->userID.isEmpty())
+        {
+            menu->addAction("Open Bilibili profile in &browser", [message] {
+                QDesktopServices::openUrl(
+                    QUrl(u"https://space.bilibili.com/"_s + message->userID));
+            });
+            menu->addAction("Copy Bilibili user &ID", [message] {
+                crossPlatformCopy(message->userID);
+            });
+        }
+        return;
+    }
+
     if (layout->getMessage()->platform == MessagePlatform::YouTube)
     {
         const auto message = layout->getMessagePtr();
@@ -8721,6 +8753,44 @@ void ChannelView::handleLinkClick(QMouseEvent *event, const Link &link,
                 break;
             }
             if (link.type == Link::UserInfo &&
+                layout->getMessage()->platform == MessagePlatform::Bilibili)
+            {
+                const auto message = layout->getMessagePtr();
+                if (event->button() == Qt::MiddleButton)
+                {
+                    if (!link.value.startsWith(u"name:"))
+                    {
+                        QDesktopServices::openUrl(QUrl(
+                            u"https://space.bilibili.com/"_s + link.value));
+                    }
+                }
+                else
+                {
+                    auto channel = this->inferChannel(
+                        *message, InferChannel::SourceChannelIfAvailable);
+                    if (!dynamic_cast<BilibiliChannel *>(channel.get()))
+                    {
+                        channel =
+                            BilibiliChannel::getOrCreate(message->channelName);
+                    }
+                    if (!this->split_)
+                    {
+                        break;
+                    }
+                    auto *popup = new UserInfoPopup(
+                        getSettings()->autoCloseUserPopup, this->split_);
+                    const auto openingChannel = this->hasSourceChannel()
+                                                    ? this->sourceChannel_
+                                                    : this->selectedChannel();
+                    popup->setBilibiliData(link.value, channel, openingChannel);
+                    popup->moveTo(QCursor::pos() - QPoint(popup->width() / 3,
+                                                          popup->height() / 5),
+                                  widgets::BoundsChecking::CursorPosition);
+                    popup->show();
+                }
+                break;
+            }
+            if (link.type == Link::UserInfo &&
                 layout->getMessage()->platform == MessagePlatform::YouTube)
             {
                 const auto message = layout->getMessagePtr();
@@ -8967,6 +9037,11 @@ void ChannelView::handleLinkClick(QMouseEvent *event, const Link &link,
             {
                 searchName = searchName.sliced(sizeof(":tiktok:") - 1);
                 searchPlatform = MessagePlatform::TikTok;
+            }
+            else if (link.value.startsWith(u":bilibili:"))
+            {
+                searchName = searchName.sliced(sizeof(":bilibili:") - 1);
+                searchPlatform = MessagePlatform::Bilibili;
             }
 
             const auto caseSensitivity =

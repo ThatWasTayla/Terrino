@@ -274,7 +274,9 @@ std::shared_ptr<Feed> Feed::restore(const QJsonObject &obj)
         s->activityFeedTikTok};
     for (auto platform : magic_enum::enum_values<MultiChannel::Platform>())
     {
-        if (!platforms.at(static_cast<size_t>(platform)))
+        // Platforms past these four (like Bilibili) have no feed events
+        const auto index = static_cast<size_t>(platform);
+        if (index >= platforms.size() || !platforms.at(index))
         {
             config.openChatFilter.excludedPlatforms.append(
                 qmagicenum::enumNameString(platform));

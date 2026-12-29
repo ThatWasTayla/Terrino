@@ -142,6 +142,8 @@ QString platformName(Channel::Type type)
             return u"youtube"_s;
         case Channel::Type::TikTok:
             return u"tiktok"_s;
+        case Channel::Type::Bilibili:
+            return u"bilibili"_s;
         default:
             return u"other"_s;
     }

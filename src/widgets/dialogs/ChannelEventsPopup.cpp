@@ -168,6 +168,11 @@ std::vector<EventCategory> buildActivityCategories(Channel::Type platform)
                                 {u"shares"_s, {}},
                                 {u"tips"_s, u"Gifts"_s},
                                 {u"subs"_s, u"Subscriptions"_s}});
+        case Channel::Type::Bilibili:
+            return rename(all, {{u"followers"_s, {}},
+                                {u"shares"_s, {}},
+                                {u"tips"_s, u"Super Chats & Gifts"_s},
+                                {u"subs"_s, u"Guards"_s}});
         default: {
             std::vector<EventCategory> twitch;
             for (const auto &category : all)
@@ -500,6 +505,7 @@ bool ChannelEventsPopup::supportsChannel(const ChannelPtr &channel)
         case Channel::Type::YouTube:
         case Channel::Type::Kick:
         case Channel::Type::TikTok:
+        case Channel::Type::Bilibili:
             return true;
         default:
             return false;
@@ -1183,6 +1189,12 @@ void ChannelEventsChannel::addEmptyNotice()
             text = activity ? u"Follows, shares, gifts and subscriptions in "
                               u"this LIVE will show up here."_s
                             : u"Mod actions in this LIVE will show up here."_s;
+            break;
+        case Channel::Type::Bilibili:
+            text = activity ? u"Follows, shares, Super Chats, paid gifts and "
+                              u"guards in this room will show up here."_s
+                            : u"Mutes, silent mode and moderator changes in "
+                              u"this room will show up here."_s;
             break;
         default:
             text = activity

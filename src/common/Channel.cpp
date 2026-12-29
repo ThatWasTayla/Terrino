@@ -790,6 +790,10 @@ Channel::Channel(const QString &name, Type type, size_t messagesLimit)
     {
         this->platform_ = "tiktok";
     }
+    else if (this->type_ == Type::Bilibili)
+    {
+        this->platform_ = "bilibili";
+    }
 
     if (this->isKickChannel())
     {
@@ -802,6 +806,10 @@ Channel::Channel(const QString &name, Type type, size_t messagesLimit)
     else if (this->isTikTokChannel())
     {
         this->messagePlatform_ = MessagePlatform::TikTok;
+    }
+    else if (this->type_ == Type::Bilibili)
+    {
+        this->messagePlatform_ = MessagePlatform::Bilibili;
     }
     else
     {

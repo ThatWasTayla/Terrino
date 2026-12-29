@@ -25,6 +25,7 @@ class Notebook;
 class TwitchChannel;
 class KickChannel;
 class YouTubeChannel;
+class BilibiliChannel;
 
 class EmotePopup : public BasePopup
 {
@@ -57,6 +58,8 @@ private:
     TwitchChannel *twitchChannel_{};
     KickChannel *kickChannel_{};
     YouTubeChannel *youtubeChannel_{};
+    BilibiliChannel *bilibiliChannel_{};
+    pajlada::Signals::ScopedConnection bilibiliEmotesConnection_;
     pajlada::Signals::ScopedConnection youtubeEmotesConnection_;
 
     QLineEdit *search_;

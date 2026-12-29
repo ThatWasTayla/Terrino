@@ -8,6 +8,7 @@
 #include "controllers/accounts/AccountController.hpp"
 #include "controllers/completion/sources/Helpers.hpp"
 #include "controllers/emotes/EmoteController.hpp"
+#include "providers/bilibili/BilibiliChannel.hpp"
 #include "providers/bttv/BttvEmotes.hpp"
 #include "providers/emoji/Emojis.hpp"
 #include "providers/ffz/FfzEmotes.hpp"
@@ -235,6 +236,15 @@ void EmoteSource::initializeFromChannel(const Channel *channel)
     if (youtubeChannel)
     {
         addEmotes(emotes, *youtubeChannel->youtubeEmotes(), "YouTube Emoji");
+    }
+
+    const auto *bilibiliChannel =
+        dynamic_cast<const BilibiliChannel *>(channel);
+    if (bilibiliChannel)
+    {
+        addEmotes(emotes, *bilibiliChannel->bilibiliEmotes(), "Bilibili Emoji");
+        addEmotes(emotes, *bilibiliChannel->bilibiliStickers(),
+                  "Bilibili Sticker");
     }
 
     if (channel->isTikTokChannel())

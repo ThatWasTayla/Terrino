@@ -34,7 +34,7 @@ struct CommandContext;
 class Channel;
 
 /// Where a stream for the player comes from
-enum class StreamPlatform { Twitch, Kick, YouTube, TikTok };
+enum class StreamPlatform { Twitch, Kick, YouTube, TikTok, Bilibili };
 
 /// A window that plays a Twitch, Kick, YouTube or TikTok stream with libmpv
 /// (libmpv-2.dll next to Terrino.exe), with a latency reducer that speeds
@@ -87,6 +87,7 @@ private:
     /// Falls back to yt-dlp (if it's installed) for a YouTube video
     void playYouTubeWithYtdlp(const QString &videoID, const QString &why);
     void resolveTikTok();
+    void resolveBilibili();
     /// Reads a master playlist's qualities (or plays it as-is if it's not one)
     void loadVariants(const QUrl &url);
     void setVariants(QVector<Variant> variants);

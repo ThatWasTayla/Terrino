@@ -129,6 +129,7 @@ bool isChat(const Channel &channel)
         case Channel::Type::Kick:
         case Channel::Type::YouTube:
         case Channel::Type::TikTok:
+        case Channel::Type::Bilibili:
             return true;
         default:
             return false;

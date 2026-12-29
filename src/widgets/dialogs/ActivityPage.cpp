@@ -73,6 +73,11 @@ ActivityPage::ActivityPage(QWidget *parent)
     this->platform_->setAccessibleName("Platform");
     for (auto platform : magic_enum::enum_values<Platform>())
     {
+        if ((ALL & platformBit(platform)) == 0)
+        {
+            // Bilibili has no events for this feed
+            continue;
+        }
         this->platform_->addItem(qmagicenum::enumNameString(platform),
                                  QVariant::fromValue(platform));
     }

@@ -15,18 +15,20 @@
 #include "controllers/ignores/HiddenUserController.hpp"
 #include "messages/Message.hpp"
 #include "messages/MessageBuilder.hpp"
+#include "providers/bilibili/BilibiliChannel.hpp"
 #include "providers/colors/ColorProvider.hpp"
 #include "providers/kick/KickAccount.hpp"
 #include "providers/seventv/SeventvPaints.hpp"
 #include "providers/tiktok/TikTokAccount.hpp"
-#include "providers/youtube/YouTubeAccount.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchBadge.hpp"
+#include "providers/youtube/YouTubeAccount.hpp"
 #include "singletons/Settings.hpp"
 
 #include <QRegularExpression>
 #include <QSet>
 #include <QTimer>
+
 #include <algorithm>
 
 namespace {
@@ -791,6 +793,10 @@ bool HighlightController::isOwnMessage(MessagePlatform platform,
                    senderID == tiktokUser->userID();
         }
         break;
+        case MessagePlatform::Bilibili:
+            self = BilibiliChannel::loggedInUid() != 0 &&
+                   senderID == QString::number(BilibiliChannel::loggedInUid());
+            break;
     }
     return self;
 }

@@ -38,6 +38,8 @@ QString platformName(Channel::Type type)
             return QStringLiteral("kick");
         case Channel::Type::TikTok:
             return QStringLiteral("tiktok");
+        case Channel::Type::Bilibili:
+            return QStringLiteral("bilibili");
         default:
             return {};
     }

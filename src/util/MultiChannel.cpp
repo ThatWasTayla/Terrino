@@ -3,6 +3,7 @@
 #include "Application.hpp"
 #include "common/WindowDescriptors.hpp"
 #include "messages/Message.hpp"
+#include "providers/bilibili/BilibiliChannel.hpp"
 #include "providers/kick/KickChatServer.hpp"
 #include "providers/tiktok/TikTokChatServer.hpp"
 #include "providers/twitch/ActivityChannel.hpp"
@@ -93,6 +94,8 @@ ChannelPtr MultiChannel::Spec::resolve() const
             return getApp()->getYouTubeChatServer()->getOrCreate(this->name);
         case MultiChannel::Platform::TikTok:
             return getApp()->getTikTokChatServer()->getOrCreate(this->name);
+        case MultiChannel::Platform::Bilibili:
+            return BilibiliChannel::getOrCreate(this->name);
     }
     return Channel::getEmpty();
 }
@@ -411,6 +414,8 @@ bool platformMatches(MessagePlatform lhs, MultiChannel::Platform rhs) noexcept
             return rhs == MultiChannel::Platform::YouTube;
         case MessagePlatform::TikTok:
             return rhs == MultiChannel::Platform::TikTok;
+        case MessagePlatform::Bilibili:
+            return rhs == MultiChannel::Platform::Bilibili;
     }
     return false;
 }

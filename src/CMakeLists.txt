@@ -92,6 +92,8 @@ set(SOURCE_FILES
         controllers/chat/ChatAutomationController.hpp
         controllers/commands/builtin/chatterino/Debugging.cpp
         controllers/commands/builtin/chatterino/Debugging.hpp
+        controllers/commands/builtin/bilibili/ModerationActions.cpp
+        controllers/commands/builtin/bilibili/ModerationActions.hpp
         controllers/commands/builtin/Misc.cpp
         controllers/commands/builtin/Misc.hpp
         controllers/commands/builtin/kick/KickRawEvent.cpp
@@ -437,6 +439,8 @@ set(SOURCE_FILES
 
         providers/BannerSource.cpp
         providers/BannerSource.hpp
+        providers/bilibili/BilibiliChannel.cpp
+        providers/bilibili/BilibiliChannel.hpp
         providers/IvrApi.cpp
         providers/IvrApi.hpp
         providers/NetworkConfigurationProvider.cpp
@@ -1453,6 +1457,11 @@ install(FILES providers/tiktok/TikTokSigning.LICENSE.txt
 
 if (CHATTERINO_PLUGINS)
     target_link_libraries(${LIBRARY_PROJECT} PUBLIC lua sol2::sol2)
+endif()
+
+if (TARGET brotli::brotli)
+    target_link_libraries(${LIBRARY_PROJECT} PRIVATE brotli::brotli)
+    target_compile_definitions(${LIBRARY_PROJECT} PRIVATE TERRINO_WITH_BROTLI)
 endif()
 
 if (CHATTERINO_SPELLCHECK)

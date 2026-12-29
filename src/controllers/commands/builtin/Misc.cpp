@@ -15,22 +15,23 @@
 #include "messages/Message.hpp"
 #include "messages/MessageBuilder.hpp"
 #include "messages/MessageElement.hpp"
+#include "providers/bilibili/BilibiliChannel.hpp"
 #include "providers/IvrApi.hpp"
 #include "providers/kick/KickAccount.hpp"
 #include "providers/kick/KickChannel.hpp"
 #include "providers/kick/KickChatServer.hpp"
 #include "providers/moltorino/MoltorinoAuth.hpp"
 #include "providers/moltorino/MoltorinoFeatureFlags.hpp"
+#include "providers/translation/Translator.hpp"
 #include "providers/twitch/ActivityChannel.hpp"
-#include "providers/twitch/ModerationActionLogs.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/api/TwitchGql.hpp"
+#include "providers/twitch/ModerationActionLogs.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchCommon.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "providers/twitch/TwitchNameHistory.hpp"
-#include "providers/translation/Translator.hpp"
 #include "providers/youtube/YouTubeAccount.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/WindowManager.hpp"
@@ -130,6 +131,10 @@ std::optional<HiddenUserPlatform> hiddenUserPlatformForChannel(
     {
         return HiddenUserPlatform::TikTok;
     }
+    if (effectiveChannel->getType() == Channel::Type::Bilibili)
+    {
+        return HiddenUserPlatform::Bilibili;
+    }
     if (effectiveChannel->isTwitchChannel())
     {
         return HiddenUserPlatform::Twitch;
@@ -193,6 +198,9 @@ bool hiddenCommandTargetsCurrentAccount(HiddenUserPlatform platform,
             return account && !account->isAnonymous() &&
                    (matches(account->handle()) || matches(account->userID()));
         }
+        case HiddenUserPlatform::Bilibili:
+            return BilibiliChannel::loggedInUid() != 0 &&
+                   matches(QString::number(BilibiliChannel::loggedInUid()));
     }
     return false;
 }

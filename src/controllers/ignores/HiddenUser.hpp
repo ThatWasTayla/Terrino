@@ -17,6 +17,7 @@ enum class HiddenUserPlatform : std::uint8_t {
     Kick,
     YouTube,
     TikTok,
+    Bilibili,
 };
 
 QString hiddenUserPlatformName(HiddenUserPlatform platform);

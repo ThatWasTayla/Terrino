@@ -16,6 +16,7 @@
 #include "controllers/recording/ChatRecordingController.hpp"
 #include "messages/Message.hpp"
 #include "providers/BannerSource.hpp"
+#include "providers/bilibili/BilibiliChannel.hpp"
 #include "providers/kick/KickAccount.hpp"
 #include "providers/kick/KickChannel.hpp"
 #include "providers/seventv/SeventvMyEmotes.hpp"
@@ -421,6 +422,12 @@ Split::Split(QWidget *parent)
                 }
                 break;
                 case MessagePlatform::TikTok:
+                    break;
+                case MessagePlatform::Bilibili:
+                    isSelf =
+                        BilibiliChannel::loggedInUid() != 0 &&
+                        message->userID ==
+                            QString::number(BilibiliChannel::loggedInUid());
                     break;
             }
 
@@ -2067,6 +2074,12 @@ void Split::updateInputPlaceholder()
                                   identity % u"...");
                 this->input_->ui_.textEdit->setPlaceholderText(placeholder);
             }
+            else if (active->channel->getType() == Channel::Type::Bilibili)
+            {
+                this->input_->ui_.textEdit->setPlaceholderText(
+                    u"Send message in Bilibili room " %
+                    active->channel->getName() % u"...");
+            }
             else
             {
                 this->input_->ui_.textEdit->setPlaceholderText(
@@ -2107,6 +2120,13 @@ void Split::updateInputPlaceholder()
     {
         this->input_->ui_.textEdit->setPlaceholderText(
             tikTokInputPlaceholder(*channel, false));
+        return;
+    }
+
+    if (channel->getType() == Channel::Type::Bilibili)
+    {
+        this->input_->ui_.textEdit->setPlaceholderText(
+            u"Send message in Bilibili room " % channel->getName() % u"...");
         return;
     }
 
@@ -3303,6 +3323,13 @@ void Split::openInBrowser()
     if (auto *tiktok = dynamic_cast<TikTokChannel *>(channel.get()))
     {
         QDesktopServices::openUrl(tiktok->browserUrl());
+        return;
+    }
+
+    if (channel->getType() == Channel::Type::Bilibili)
+    {
+        QDesktopServices::openUrl(
+            QUrl("https://live.bilibili.com/" + channel->getName()));
         return;
     }
 

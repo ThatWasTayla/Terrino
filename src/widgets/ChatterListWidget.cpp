@@ -273,6 +273,8 @@ QString platformName(MessagePlatform platform)
             return QStringLiteral("YouTube");
         case MessagePlatform::TikTok:
             return QStringLiteral("TikTok");
+        case MessagePlatform::Bilibili:
+            return QStringLiteral("Bilibili");
         case MessagePlatform::AnyOrTwitch:
             return QStringLiteral("Twitch");
     }
