@@ -673,6 +673,12 @@ void GeneralPage::initLayout(GeneralPageView &layout)
     SettingWidget::checkbox("Show watch streak header", s.showWatchStreakHeader)
         ->addTo(layout);
 
+    SettingWidget::checkbox("Show emotes in the chat box while typing",
+                            s.inputEmotePreviews)
+        ->setTooltip("Emotes you type show as pictures. The word you're "
+                     "editing stays text, and what you send doesn't change.")
+        ->addTo(layout);
+
     layout.addDropdown<int>(
         "Limit message height",
         {"Never", "2 lines", "3 lines", "4 lines", "5 lines"},

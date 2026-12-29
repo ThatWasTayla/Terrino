@@ -1527,6 +1527,9 @@ public:
     // From Chillerino: glide and fade instead of switching instantly
     BoolSetting smoothAnimations{"/terrino/smoothAnimations", true};
 
+    // From Chillerino: emotes show as pictures in the chat box while typing
+    BoolSetting inputEmotePreviews{"/terrino/inputEmotePreviews", true};
+
     // From Chillerino: cards that show who pinged you
     BoolSetting pingPopupInChat{"/terrino/ping/inChat", true};
     BoolSetting pingPopupOnScreen{"/terrino/ping/onScreen", true};
