@@ -1507,6 +1507,29 @@ public:
     QStringSetting layoutGearPlace{"/terrino/layout/gear", "right"};
     QStringSetting layoutTitlePlace{"/terrino/layout/title", "left"};
 
+    // From Chillerino: cards that show who pinged you
+    BoolSetting pingPopupInChat{"/terrino/ping/inChat", true};
+    BoolSetting pingPopupOnScreen{"/terrino/ping/onScreen", true};
+    BoolSetting pingPopupHideWhileStreaming{"/terrino/ping/hideWhileStreaming",
+                                            false};
+    /// "slide" in from the side, or a plain "fade"
+    QStringSetting pingPopupAnimation{"/terrino/ping/animation", "slide"};
+    /// highlight (the colour of the highlight that made the ping), ember,
+    /// ocean, violet, lime, gold or rose
+    QStringSetting pingPopupColor{"/terrino/ping/color", "highlight"};
+    /// Where they go on screen: "screen;x;y", with x and y from 0 to 1 across
+    /// the free space. Empty means the bottom right corner.
+    QStringSetting pingPopupPlace{"/terrino/ping/place", ""};
+    /// How many seconds a card stays before fading
+    QStringSetting pingPopupSeconds{"/terrino/ping/seconds", "6"};
+    QStringSetting pingPopupSize{"/terrino/ping/size", "normal"};
+    /// "Ping popup" column of the built-in rows on the Highlights page
+    BoolSetting pingSelfHighlight{"/terrino/ping/highlights/self", true};
+    BoolSetting pingWhisperHighlight{"/terrino/ping/highlights/whisper", false};
+    BoolSetting pingSubHighlight{"/terrino/ping/highlights/sub", false};
+    BoolSetting pingThreadHighlight{"/terrino/ping/highlights/thread", false};
+    BoolSetting pingAutomodHighlight{"/terrino/ping/highlights/automod", false};
+
     BoolSetting allowPopupResize = {"/moltorino/appearance/allowPopupResize",
                                     false};
     BoolSetting continuousSplitBackground = {

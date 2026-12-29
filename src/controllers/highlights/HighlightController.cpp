@@ -134,6 +134,7 @@ auto highlightPhraseCheck(
                 highlightSoundUrl,          highlight.getColor(),
                 highlight.showInMentions(),
             };
+            result.isPing = highlight.showPingPopup(true);
             if (!collectExactMatches || !hasVisibleExactAppearance)
             {
                 return result;
@@ -169,6 +170,7 @@ void rebuildSubscriptionHighlights(Settings &settings,
             highlightSoundUrl = highlightSoundUrlValue;
         }
 
+        const bool ping = settings.pingSubHighlight.getValue();
         checks.emplace_back(HighlightCheck{
             [=](const auto &args, const auto &twitchBadges,
                 const auto &senderName, const auto &originalMessage,
@@ -188,13 +190,12 @@ void rebuildSubscriptionHighlights(Settings &settings,
                 auto highlightColor =
                     ColorProvider::instance().color(ColorType::Subscription);
 
-                return HighlightResult{
-                    highlightAlert,
-                    highlightSound,
-                    highlightSoundUrl,
-                    highlightColor,
-                    false,
+                auto result = HighlightResult{
+                    highlightAlert, highlightSound, highlightSoundUrl,
+                    highlightColor, false,
                 };
+                result.isPing = ping;
+                return result;
             }});
     }
 }
@@ -214,6 +215,7 @@ void rebuildWhisperHighlights(Settings &settings,
             highlightSoundUrl = highlightSoundUrlValue;
         }
 
+        const bool ping = settings.pingWhisperHighlight.getValue();
         checks.emplace_back(HighlightCheck{
             [=](const auto &args, const auto &twitchBadges,
                 const auto &senderName, const auto &originalMessage,
@@ -230,13 +232,15 @@ void rebuildWhisperHighlights(Settings &settings,
                     return std::nullopt;
                 }
 
-                return HighlightResult{
+                auto result = HighlightResult{
                     highlightAlert,
                     highlightSound,
                     highlightSoundUrl,
                     ColorProvider::instance().color(ColorType::Whisper),
                     false,
                 };
+                result.isPing = ping;
+                return result;
             }});
     }
 }
@@ -257,13 +261,14 @@ void rebuildReplyThreadHighlight(Settings &settings,
         }
         auto highlightInMentions =
             settings.showThreadHighlightInMentions.getValue();
+        const bool ping = settings.pingThreadHighlight.getValue();
         checks.emplace_back(HighlightCheck{
             [=](const auto &, const auto &, const auto &, const auto &,
                 const auto &flags, const auto self, const auto, const auto &,
                 const auto) -> std::optional<HighlightResult> {
                 if (flags.has(MessageFlag::SubscribedThread) && !self)
                 {
-                    return HighlightResult{
+                    auto result = HighlightResult{
                         highlightAlert,
                         highlightSound,
                         highlightSoundUrl,
@@ -271,6 +276,8 @@ void rebuildReplyThreadHighlight(Settings &settings,
                             ColorType::ThreadMessageHighlight),
                         highlightInMentions,
                     };
+                    result.isPing = ping;
+                    return result;
                 }
 
                 return std::nullopt;
@@ -311,6 +318,7 @@ void rebuildMessageHighlights(Settings &settings,
             ColorProvider::instance().color(ColorType::SelfHighlight),
             std::make_shared<QColor>(selfMatchColor), selfMatchStyle,
             selfMatchPaintID);
+        highlight.setShowPingPopup(settings.pingSelfHighlight.getValue());
         const bool filterDomain =
             platform == MessagePlatform::AnyOrTwitch &&
             settings.blockDomainHighlights;
@@ -456,6 +464,7 @@ void rebuildMessageHighlights(Settings &settings,
         auto highlightColor =
             ColorProvider::instance().color(ColorType::AutomodHighlight);
 
+        const bool ping = settings.pingAutomodHighlight.getValue();
         checks.emplace_back(HighlightCheck{
             [=](const auto &, const auto &, const auto &, const auto &,
                 const auto &flags, const auto, const auto, const auto &,
@@ -471,13 +480,12 @@ void rebuildMessageHighlights(Settings &settings,
                     highlightSoundUrl = highlightSoundUrlValue;
                 }
 
-                return HighlightResult{
-                    highlightAlert,
-                    highlightSound,
-                    highlightSoundUrl,
-                    highlightColor,
-                    false,
+                auto result = HighlightResult{
+                    highlightAlert, highlightSound, highlightSoundUrl,
+                    highlightColor, false,
                 };
+                result.isPing = ping;
+                return result;
             }});
     }
 }
@@ -543,13 +551,13 @@ void rebuildUserHighlights(Settings &settings,
                     highlightSoundUrl = highlight.getSoundUrl();
                 }
 
-                return HighlightResult{
-                    highlight.hasAlert(),
-                    highlight.hasSound(),
-                    highlightSoundUrl,
-                    highlight.getColor(),
+                auto result = HighlightResult{
+                    highlight.hasAlert(),       highlight.hasSound(),
+                    highlightSoundUrl,          highlight.getColor(),
                     highlight.showInMentions(),
                 };
+                result.isPing = highlight.showPingPopup(false);
+                return result;
             }});
     }
 }
@@ -643,6 +651,12 @@ HighlightController::HighlightController(Settings &settings,
     this->rebuildListener_.addSetting(settings.automodHighlightSoundUrl);
 
     this->rebuildListener_.addSetting(settings.displaySevenTVPaints);
+
+    this->rebuildListener_.addSetting(settings.pingSelfHighlight);
+    this->rebuildListener_.addSetting(settings.pingWhisperHighlight);
+    this->rebuildListener_.addSetting(settings.pingSubHighlight);
+    this->rebuildListener_.addSetting(settings.pingThreadHighlight);
+    this->rebuildListener_.addSetting(settings.pingAutomodHighlight);
 
     this->rebuildListener_.addSetting(settings.blockDomainHighlights);
     this->rebuildListener_.addSetting(settings.yourDomain);
@@ -806,6 +820,12 @@ std::pair<bool, HighlightResult> HighlightController::check(
             checkResult)
         {
             highlighted = true;
+
+            if (checkResult->isPing && !result.isPing)
+            {
+                result.isPing = true;
+                result.pingColor = checkResult->color;
+            }
 
             if (checkResult->alert)
             {

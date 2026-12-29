@@ -1114,6 +1114,8 @@ set(SOURCE_FILES
         widgets/helper/RegExpItemDelegate.hpp
         widgets/helper/ResizingTextEdit.cpp
         widgets/helper/ResizingTextEdit.hpp
+        widgets/helper/PingPopup.cpp
+        widgets/helper/PingPopup.hpp
         widgets/helper/ScalingSpacerItem.cpp
         widgets/helper/ScalingSpacerItem.hpp
         widgets/helper/ScrollbarHighlight.cpp

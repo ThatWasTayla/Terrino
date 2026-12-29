@@ -91,6 +91,9 @@ struct HighlightAlert {
     QUrl customSound;
     bool playSound = false;
     bool windowAlert = false;
+    /// Show a ping popup, in the colour of the highlight that asked for it
+    bool isPing = false;
+    QColor pingColor;
 };
 class MessageBuilder
 {

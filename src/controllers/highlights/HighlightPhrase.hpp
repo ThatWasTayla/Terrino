@@ -16,6 +16,7 @@
 #include <QUrl>
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -46,6 +47,12 @@ public:
 
     const QString &getPattern() const;
     bool showInMentions() const;
+
+    /// Whether a match shows a ping popup. Highlights saved before this option
+    /// existed have no value, so the caller picks the default.
+    bool showPingPopup(bool fallback) const;
+    std::optional<bool> pingPopupValue() const;
+    void setShowPingPopup(std::optional<bool> value);
     bool hasAlert() const;
 
     bool hasSound() const;
@@ -84,6 +91,7 @@ public:
 private:
     QString pattern_;
     bool showInMentions_;
+    std::optional<bool> pingPopup_;
     bool hasAlert_;
     bool hasSound_;
     bool isRegex_;
@@ -118,6 +126,10 @@ struct Serialize<chatterino::HighlightPhrase> {
 
         chatterino::rj::set(ret, "pattern", value.getPattern(), a);
         chatterino::rj::set(ret, "showInMentions", value.showInMentions(), a);
+        if (auto ping = value.pingPopupValue())
+        {
+            chatterino::rj::set(ret, "pingPopup", *ping, a);
+        }
         chatterino::rj::set(ret, "alert", value.hasAlert(), a);
         chatterino::rj::set(ret, "sound", value.hasSound(), a);
         chatterino::rj::set(ret, "regex", value.isRegex(), a);
@@ -178,6 +190,9 @@ struct Deserialize<chatterino::HighlightPhrase> {
 
         chatterino::rj::getSafe(value, "pattern", _pattern);
         chatterino::rj::getSafe(value, "showInMentions", _showInMentions);
+        bool _pingPopup = false;
+        const bool hasPingPopup =
+            chatterino::rj::getSafe(value, "pingPopup", _pingPopup);
         chatterino::rj::getSafe(value, "alert", _hasAlert);
         chatterino::rj::getSafe(value, "sound", _hasSound);
         chatterino::rj::getSafe(value, "regex", _isRegex);
@@ -270,12 +285,17 @@ struct Deserialize<chatterino::HighlightPhrase> {
             _matchColor = chatterino::defaultHighlightMatchColor(_color);
         }
 
-        return chatterino::HighlightPhrase(
+        auto phrase = chatterino::HighlightPhrase(
             _pattern, _showInMentions, _hasAlert, _hasSound, _isRegex,
             _isCaseSensitive, _soundUrl, _color, _matchColor,
             chatterino::highlightMatchStyleFromName(matchStyle), matchPaintID,
-            chatterino::HighlightChannelScope{
-                scopeMode, std::move(channelTargets)});
+            chatterino::HighlightChannelScope{scopeMode,
+                                              std::move(channelTargets)});
+        if (hasPingPopup)
+        {
+            phrase.setShowPingPopup(_pingPopup);
+        }
+        return phrase;
     }
 };
 

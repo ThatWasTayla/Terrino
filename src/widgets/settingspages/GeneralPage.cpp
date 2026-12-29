@@ -22,6 +22,7 @@
 #include "util/IncognitoBrowser.hpp"
 #include "widgets/BaseWindow.hpp"
 #include "widgets/helper/FontSettingWidget.hpp"
+#include "widgets/helper/PingPopup.hpp"
 #include "widgets/settingspages/GeneralPageView.hpp"
 #include "widgets/settingspages/SettingWidget.hpp"
 
@@ -356,6 +357,66 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         ->setTooltip("Shows a red dot in the top right corner of a tab to "
                      "indicate one of the channels in the tab is live.")
         ->addTo(layout);
+
+    layout.addTitle("Ping popups");
+
+    SettingWidget::checkbox("Ping popups in the chat box", s.pingPopupInChat)
+        ->setTooltip("When your name or a custom highlight is matched, show "
+                     "who pinged you at the top right of the chat you're on.")
+        ->addTo(layout);
+
+    SettingWidget::checkbox("Ping popups on screen, over games and videos",
+                            s.pingPopupOnScreen)
+        ->setTooltip("Also show them at the bottom right of your main monitor. "
+                     "Exclusive fullscreen games can hide it: use borderless "
+                     "or windowed mode.")
+        ->addTo(layout);
+
+    SettingWidget::checkbox("Hide ping popups while streaming",
+                            s.pingPopupHideWhileStreaming)
+        ->setTooltip("Hides them while streamer mode is on, which it is by "
+                     "default whenever OBS or similar apps are open. If you "
+                     "stream with display capture, viewers can see the popup "
+                     "on your screen.")
+        ->addTo(layout);
+
+    SettingWidget::dropdown("Ping popup size", s.pingPopupSize,
+                            {{"Small", "small"},
+                             {"Normal", "normal"},
+                             {"Large", "large"},
+                             {"Extra large", "xlarge"}})
+        ->setTooltip("How big ping popups are, in the chat box and on screen. "
+                     "Use \"Test ping popup\" below to see the new size.")
+        ->addTo(layout);
+    SettingWidget::dropdown("Ping popup colour", s.pingPopupColor,
+                            {{"Match highlight", "highlight"},
+                             {"Ember", "ember"},
+                             {"Ocean", "ocean"},
+                             {"Violet", "violet"},
+                             {"Lime", "lime"},
+                             {"Gold", "gold"},
+                             {"Rose", "rose"}})
+        ->setTooltip("The colour of ping popups. \"Match highlight\" uses "
+                     "the colour of the highlight that made the ping (grey "
+                     "or white highlights use violet). Which highlights make "
+                     "ping popups is set on the Highlights page.")
+        ->addTo(layout);
+    SettingWidget::dropdown(
+        "Ping popup time", s.pingPopupSeconds,
+        {{"4 seconds", "4"}, {"6 seconds", "6"}, {"10 seconds", "10"}})
+        ->setTooltip("How long a ping popup stays before it fades away.")
+        ->addTo(layout);
+    SettingWidget::dropdown("Ping popup animation", s.pingPopupAnimation,
+                            {{"Slide in", "slide"}, {"Fade", "fade"}})
+        ->setTooltip("How ping popups appear and leave.")
+        ->addTo(layout);
+    layout.addButton("Move ping popup", [] {
+        movePingPopup();
+    });
+    layout.addButton("Test ping popup", [] {
+        showPingPopup("Terrino", "chat", "This is what a ping looks like.",
+                      false, {});
+    });
 
     layout.addTitle("Chat");
 

@@ -33,9 +33,8 @@
 #include "providers/ffz/FfzBadges.hpp"
 #include "providers/ffz/FfzEmotes.hpp"
 #include "providers/ffzap/FfzApBadges.hpp"
-#include "providers/jilchat/JilChatBadges.hpp"
-#include "providers/wydios/WydiosBadges.hpp"
 #include "providers/homies/HomiesBadges.hpp"
+#include "providers/jilchat/JilChatBadges.hpp"
 #include "providers/links/LinkResolver.hpp"
 #include "providers/moltorino/MoltorinoSupporterBadges.hpp"
 #include "providers/pronouns/Pronouns.hpp"
@@ -54,6 +53,7 @@
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "providers/twitch/TwitchUsers.hpp"
 #include "providers/twitch/UserColor.hpp"
+#include "providers/wydios/WydiosBadges.hpp"
 #include "singletons/Resources.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/StreamerMode.hpp"
@@ -65,6 +65,7 @@
 #include "util/PostToThread.hpp"
 #include "util/QStringHash.hpp"
 #include "util/Variant.hpp"
+#include "widgets/helper/PingPopup.hpp"
 #include "widgets/Window.hpp"
 
 #include <QApplication>
@@ -1437,7 +1438,7 @@ void MessageBuilder::triggerHighlights(const Channel *channel,
                                        const MessagePtr &message,
                                        const HighlightAlert &alert)
 {
-    if (!alert.windowAlert && !alert.playSound)
+    if (!alert.windowAlert && !alert.playSound && !alert.isPing)
     {
         return;
     }
@@ -1461,6 +1462,25 @@ void MessageBuilder::triggerHighlights(const Channel *channel,
     }
 
     const auto &channelName = channel->getName();
+    // Ping popups. Muted channels stay fully silent.
+    if (alert.isPing && message &&
+        !getSettings()->isMutedChannel(channelName) &&
+        !getApp()->getWindows()->shouldSuppressTabGroupAlerts(channel) &&
+        !message->flags.has(MessageFlag::RecentMessage))
+    {
+        const bool isWhisper = message->flags.has(MessageFlag::Whisper);
+        showPingPopup(message->displayName.isEmpty() ? message->loginName
+                                                     : message->displayName,
+                      channelName, message->messageText, isWhisper,
+                      isWhisper ? message->loginName : channelName,
+                      alert.pingColor);
+    }
+
+    if (!alert.windowAlert && !alert.playSound)
+    {
+        return;
+    }
+
     if (shouldSuppressHighlightAlert(channel))
     {
         return;
@@ -2162,6 +2182,7 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
     {
         highlight.playSound = false;
         highlight.windowAlert = false;
+        highlight.isPing = false;
     }
 
     return {builder.release(), highlight};
@@ -2956,6 +2977,9 @@ HighlightAlert MessageBuilder::parseHighlights(Communi::TagsRef tags,
         .customSound = customSound,
         .playSound = highlightResult.playSound,
         .windowAlert = highlightResult.alert,
+        .isPing = highlightResult.isPing,
+        .pingColor =
+            highlightResult.pingColor ? *highlightResult.pingColor : QColor{},
     };
 }
 
