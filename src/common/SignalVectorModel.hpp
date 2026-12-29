@@ -94,6 +94,26 @@ public:
             }
         });
 
+        this->signalHolder.managedConnect(vec->itemsCleared, [this]() {
+            // NOTE: When a row is normally removed, we call `afterRemoved`.
+            // We don't call that here, so don't use clear if you use rely on `afterRemoved` being called.
+
+            // Custom rows aren't in the vector, so they stay.
+            this->beginResetModel();
+            std::erase_if(this->rows_, [](const Row &row) {
+                if (row.isCustomRow)
+                {
+                    return false;
+                }
+                for (auto *item : row.items)
+                {
+                    delete item;
+                }
+                return true;
+            });
+            this->endResetModel();
+        });
+
         this->afterInit();
     }
 
@@ -266,7 +286,8 @@ public:
                   const QModelIndex &destinationParent,
                   int destinationChild) override
     {
-        if (count != 1)
+        if (count != 1 || !sourceParent.isValid() ||
+            !destinationParent.isValid())
         {
             return false;
         }

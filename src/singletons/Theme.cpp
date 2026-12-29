@@ -449,7 +449,6 @@ Theme::Theme(const Paths &paths)
                          if (this->isSystemTheme())
                          {
                              this->update();
-                             getApp()->getWindows()->forceLayoutChannelViews();
                          }
                      });
 #endif

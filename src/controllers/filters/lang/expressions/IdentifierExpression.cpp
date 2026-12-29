@@ -175,6 +175,21 @@ const AccessorMap &accessorMap()
                     {
                         badges.emplace_back(e.key_);
                     }
+                    // From Chatterino2 (#7427): in shared chat, the author's
+                    // mod and VIP badges from their own channel count too.
+                    // They stay out of twitchBadges, because chat automation
+                    // uses those to decide who is a mod here
+                    if (const auto &source =
+                            ctx.message->sharedChatSourceBadges)
+                    {
+                        for (const auto &e : *source)
+                        {
+                            if (!badges.contains(e.key_))
+                            {
+                                badges.emplace_back(e.key_);
+                            }
+                        }
+                    }
                     return badges;
                 },
             },

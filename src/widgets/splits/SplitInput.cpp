@@ -667,6 +667,18 @@ protected:
         this->focusLost();
     }
 
+    bool event(QEvent *event) override
+    {
+        // Escape ends the search here, before it can cancel a reply
+        if (event->type() == QEvent::ShortcutOverride &&
+            static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape)
+        {
+            event->accept();
+            return true;
+        }
+        return QLineEdit::event(event);
+    }
+
     void keyPressEvent(QKeyEvent *event) override
     {
         const auto key = event->key();
@@ -3263,6 +3275,14 @@ int SplitInput::scaledMaxHeight() const
 void SplitInput::addShortcuts()
 {
     HotkeyController::HotkeyMap actions{
+        {"cancelReply",
+         [this](const std::vector<QString> &) -> QString {
+             if (this->replyTarget_ != nullptr)
+             {
+                 this->setReply(nullptr, {});
+             }
+             return {};
+         }},
         {"cursorToStart",
          [this](const std::vector<QString> &arguments) -> QString {
              this->stopHistorySearchIfNecessary();
@@ -3535,6 +3555,15 @@ void SplitInput::addShortcuts()
          }},
     };
 
+    if (!this->enableInlineReplying_)
+    {
+        // Disable the hotkey if inline replying is not enabled (i.e. reply popups)
+        // The reply thread popup uses the `Popup windows -> Close` hotkey already,
+        // and clearing its reply target would leave it open but make subsequent
+        // messages send outside the thread
+        actions["cancelReply"] = nullptr;
+    }
+
     this->shortcuts_ = getApp()->getHotkeys()->shortcutsForCategory(
         HotkeyCategory::SplitInput, actions, this->parentWidget());
 }
@@ -3558,6 +3587,20 @@ bool SplitInput::eventFilter(QObject *obj, QEvent *event)
                 keyEvent->accept();
                 return true;
             }
+        }
+    }
+
+    // Escape also cancels a reply, as a hotkey. Anything else Escape closes in
+    // the chat box comes first.
+    if (isTextEditObject && event->type() == QEvent::ShortcutOverride)
+    {
+        auto *keyEvent = static_cast<QKeyEvent *>(event);
+        if (keyEvent->key() == Qt::Key_Escape &&
+            keyEvent->modifiers() == Qt::NoModifier &&
+            this->escapeClosesSomething())
+        {
+            event->accept();
+            return true;
         }
     }
 
@@ -3801,16 +3844,26 @@ void SplitInput::installTextEditEvents()
                 cursor.setPosition(static_cast<int>(word.end() - text.begin()),
                                    QTextCursor::KeepAnchor);
 
+                auto *firstAction = menu->actions().value(0);
                 auto suggestions =
                     getApp()->getSpellChecker()->suggestions(word.toString());
                 for (const auto &sugg :
                      suggestions | std::views::take(nSuggestions))
                 {
                     auto qSugg = QString::fromStdString(sugg);
-                    menu->addAction(qSugg, [this, qSugg, cursor]() mutable {
-                        cursor.insertText(qSugg);
-                        this->ui_.textEdit->setTextCursor(cursor);
-                    });
+                    auto *action = new QAction(qSugg, menu);
+                    QObject::connect(
+                        action, &QAction::triggered, this,
+                        [this, qSugg, cursor]() mutable {
+                            cursor.insertText(qSugg);
+                            this->ui_.textEdit->setTextCursor(cursor);
+                        });
+                    menu->insertAction(firstAction, action);
+                }
+
+                if (!suggestions.empty())
+                {
+                    menu->insertSeparator(firstAction);
                 }
             }
 #else
@@ -4886,6 +4939,28 @@ void SplitInput::insertCompletionText(const QString &input_)
             break;
         }
     }
+}
+
+bool SplitInput::escapeClosesSomething() const
+{
+    if (!this->ui_.textEdit->ghostText().isEmpty())
+    {
+        return true;
+    }
+    if (this->commandCompletionSession_.active &&
+        !this->commandCompletionSuggestions_.empty() &&
+        this->ui_.commandCompletionWidget != nullptr &&
+        !this->ui_.commandCompletionWidget->isHidden())
+    {
+        return true;
+    }
+#if MOLTORINO_ENABLE_CHANNEL_POINT_REWARDS
+    if (this->channelPointRewardPromptSubmit_)
+    {
+        return true;
+    }
+#endif
+    return false;
 }
 
 bool SplitInput::handleCommandCompletionKey(QKeyEvent *event)

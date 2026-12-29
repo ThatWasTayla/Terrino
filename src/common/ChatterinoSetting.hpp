@@ -61,7 +61,10 @@ SettingResetter settingResetter(Type defaultValue)
 {
     return [defaultValue = std::move(defaultValue)](const std::string &path) {
         pajlada::Settings::Setting<Type> setting(path, defaultValue);
-        setting.resetToDefaultValue();
+        pajlada::Settings::SignalArgs args;
+        // Only used by Settings::restoreSnapshot, which marks its changes so
+        args.source = pajlada::Settings::SignalArgs::Source::External;
+        setting.resetToDefaultValue(std::move(args));
     };
 }
 

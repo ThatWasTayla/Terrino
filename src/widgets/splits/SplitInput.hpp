@@ -201,6 +201,8 @@ protected:
     void showCompletionPopup(const QString &text, CompletionKind kind);
     void hideCompletionPopup();
     void insertCompletionText(const QString &input_);
+    /// Whether Escape has something to close in the chat box besides a reply
+    bool escapeClosesSomething() const;
     bool handleCommandCompletionKey(QKeyEvent *event);
     void insertCommandCompletionText(const QString &completion,
                                      bool keepPopup);
