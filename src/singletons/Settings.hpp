@@ -1507,6 +1507,9 @@ public:
     QStringSetting layoutGearPlace{"/terrino/layout/gear", "right"};
     QStringSetting layoutTitlePlace{"/terrino/layout/title", "left"};
 
+    // From Chillerino: glide and fade instead of switching instantly
+    BoolSetting smoothAnimations{"/terrino/smoothAnimations", true};
+
     // From Chillerino: cards that show who pinged you
     BoolSetting pingPopupInChat{"/terrino/ping/inChat", true};
     BoolSetting pingPopupOnScreen{"/terrino/ping/onScreen", true};

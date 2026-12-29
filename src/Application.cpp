@@ -86,6 +86,7 @@
 #include "util/Helpers.hpp"
 #include "util/MemoryReclaimer.hpp"
 #include "util/PostToThread.hpp"
+#include "widgets/helper/Transitions.hpp"
 #include "widgets/Notebook.hpp"
 #include "widgets/splits/Split.hpp"
 #include "widgets/Window.hpp"
@@ -427,6 +428,8 @@ int Application::run()
     assert(this->initialized);
 
     this->connect();
+
+    transitions::initializeAnimationEffects();
 
     if (!this->args_.isFramelessEmbed)
     {

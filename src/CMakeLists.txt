@@ -1127,6 +1127,8 @@ set(SOURCE_FILES
         widgets/helper/LiveIndicator.cpp
         widgets/helper/LiveIndicator.hpp
         widgets/helper/SettingsTheme.hpp
+        widgets/helper/Transitions.cpp
+        widgets/helper/Transitions.hpp
         widgets/helper/TableStyles.cpp
         widgets/helper/TableStyles.hpp
         widgets/helper/TikTokAccountSwitchWidget.cpp

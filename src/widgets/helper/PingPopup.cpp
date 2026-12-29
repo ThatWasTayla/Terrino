@@ -14,6 +14,7 @@
 #include "singletons/StreamerMode.hpp"
 #include "singletons/WindowManager.hpp"
 #include "widgets/helper/ChannelView.hpp"
+#include "widgets/helper/Transitions.hpp"
 #include "widgets/Notebook.hpp"
 #include "widgets/splits/Split.hpp"
 #include "widgets/splits/SplitContainer.hpp"
@@ -839,7 +840,7 @@ private:
     QImage picture_;
     QPixmap circle_;
     qint64 pictureStart_ = -1;
-    bool smooth_ = true;
+    bool smooth_ = transitions::smoothAnimationsEnabled();
     bool slide_ = true;
     qint64 drainMs_ = 6000;
     double scale_;

@@ -358,6 +358,13 @@ void GeneralPage::initLayout(GeneralPageView &layout)
                      "indicate one of the channels in the tab is live.")
         ->addTo(layout);
 
+    SettingWidget::checkbox("Smooth animations", s.smoothAnimations)
+        ->setTooltip("Glide between tabs and settings pages, fade windows as "
+                     "they open and close, and animate splits, menus and ping "
+                     "popups. Turn this off if you prefer everything to switch "
+                     "instantly.")
+        ->addTo(layout);
+
     layout.addTitle("Ping popups");
 
     SettingWidget::checkbox("Ping popups in the chat box", s.pingPopupInChat)

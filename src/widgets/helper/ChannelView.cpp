@@ -71,6 +71,7 @@
 #include "widgets/dialogs/UserInfoPopup.hpp"
 #include "widgets/helper/ScrollbarHighlight.hpp"
 #include "widgets/helper/SearchPopup.hpp"
+#include "widgets/helper/Transitions.hpp"
 #include "widgets/Notebook.hpp"
 #include "widgets/Scrollbar.hpp"
 #include "widgets/splits/Split.hpp"
@@ -1931,7 +1932,9 @@ void ChannelView::initializeSignals()
         this->signalHolder_, false);
 
     const auto repaintAnimation = [this](const QRegion &region) {
-        if (!this->isVisible() || region.isEmpty())
+        // A tab switch is gliding over this. The next tick after it catches up.
+        if (!this->isVisible() || region.isEmpty() ||
+            transitions::pageTransitionRunning())
         {
             return;
         }
