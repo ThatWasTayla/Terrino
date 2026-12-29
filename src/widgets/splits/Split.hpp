@@ -149,6 +149,8 @@ private:
     AutoModReviewBar *ensureAutoModReviewBar();
     SplitOverlay *ensureOverlay();
     SplitInput *ensureInput();
+    /// Puts the chat box above or below the chat, as the Layout page says
+    void placeInput();
     void applyScaleToLazyChild(BaseWidget *widget) const;
     void initializeInputConnections();
     void setSendWaitStatus(QString text);

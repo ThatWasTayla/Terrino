@@ -1499,6 +1499,13 @@ public:
     ChatterinoSetting<QStringList> solrinoAutoCloseChannels = {
         "/chillerino/autoOpen/closeWhenOffline", {}};
 
+    // From Chillerino: where things go. See LayoutPage. The defaults are the
+    // basic layout.
+    QStringSetting layoutAccountPlace{"/terrino/layout/account", "right"};
+    QStringSetting layoutChatBoxPlace{"/terrino/layout/chatBox", "below"};
+    QStringSetting layoutGearPlace{"/terrino/layout/gear", "right"};
+    QStringSetting layoutTitlePlace{"/terrino/layout/title", "left"};
+
     BoolSetting allowPopupResize = {"/moltorino/appearance/allowPopupResize",
                                     false};
     BoolSetting continuousSplitBackground = {

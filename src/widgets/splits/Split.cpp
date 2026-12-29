@@ -201,6 +201,12 @@ Split::Split(QWidget *parent)
 
     this->vbox_->addWidget(this->view_, 1);
 
+    getSettings()->layoutChatBoxPlace.connect(
+        [this](const QString &, auto) {
+            this->placeInput();
+        },
+        this->signalHolder_, false);
+
     // update placeholder text on Twitch account change and channel change
     this->signalHolder_.managedConnect(
         getApp()->getAccounts()->twitch.currentUserChanged, [this] {
@@ -438,6 +444,20 @@ SplitHeader *Split::ensureHeader()
     return this->header_;
 }
 
+void Split::placeInput()
+{
+    if (this->input_ == nullptr)
+    {
+        return;
+    }
+    const bool above =
+        getSettings()->layoutChatBoxPlace.getValue() == "above";
+    this->vbox_->removeWidget(this->input_);
+    this->vbox_->insertWidget(
+        above ? this->vbox_->indexOf(this->view_) : this->vbox_->count(),
+        this->input_);
+}
+
 SplitInput *Split::ensureInput()
 {
     if (this->input_ != nullptr)
@@ -448,6 +468,7 @@ SplitInput *Split::ensureInput()
     this->input_ = new SplitInput(this);
     this->applyScaleToLazyChild(this->input_);
     this->vbox_->addWidget(this->input_);
+    this->placeInput();
     this->initializeInputConnections();
 
     if (auto *eventFilter = this->parentWidget(); eventFilter != nullptr)

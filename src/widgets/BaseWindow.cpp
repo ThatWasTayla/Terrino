@@ -777,6 +777,34 @@ void BaseWindow::appendTitlebarButton(Button *button)
     this->ui_.titlebarBox->insertWidget(1, button);
 }
 
+void BaseWindow::setTitlebarOrder(const std::vector<QWidget *> &order)
+{
+    if (this->ui_.titlebarBox == nullptr)
+    {
+        return;
+    }
+    for (auto *widget : order)
+    {
+        if (widget != nullptr)
+        {
+            this->ui_.titlebarBox->removeWidget(widget);
+        }
+    }
+    int index = 0;
+    for (auto *widget : order)
+    {
+        if (widget != nullptr)
+        {
+            this->ui_.titlebarBox->insertWidget(index++, widget);
+        }
+    }
+}
+
+QWidget *BaseWindow::titlebarTitle() const
+{
+    return this->ui_.titleLabel;
+}
+
 LabelButton *BaseWindow::addTitleBarLabel(std::function<void()> onClicked)
 {
     auto *button = new LabelButton;

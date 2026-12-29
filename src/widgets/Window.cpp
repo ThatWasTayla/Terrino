@@ -29,6 +29,7 @@
 #include "widgets/dialogs/WelcomeDialog.hpp"
 #include "widgets/FollowedChannelsWindow.hpp"
 #include "widgets/helper/NotebookTab.hpp"
+#include "widgets/Label.hpp"
 #include "widgets/Notebook.hpp"
 #include "widgets/splits/ClosedSplits.hpp"
 #include "widgets/splits/Split.hpp"
@@ -45,6 +46,7 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDesktopServices>
+#include <QGraphicsOpacityEffect>
 #include <QHeaderView>
 #include <QMenuBar>
 #include <QObject>
@@ -271,13 +273,14 @@ void Window::addCustomTitlebarButtons()
         return;
     }
 
-    this->addTitleBarButton<TitleBarButton>(
+    this->settingsButton_ = this->addTitleBarButton<TitleBarButton>(
         [this] {
             getApp()->getWindows()->showSettingsDialog(this);
         },
         TitleBarButtonStyle::Settings);
 
     auto *update = this->addTitleBarButton<PixmapButton>([] {});
+    this->updateButton_ = update;
 
     initMoltorinoUpdateButton(*update, [] {}, this->signalHolder_);
 
@@ -297,6 +300,71 @@ void Window::addCustomTitlebarButtons()
                      &Window::updateStreamerModeIcon);
 
     this->updateStreamerModeIcon();
+
+    const auto rearrange = [this](const QString &, auto) {
+        this->applyTitlebarLayout();
+    };
+    getSettings()->layoutGearPlace.connect(rearrange, this->signalHolder_);
+    getSettings()->layoutAccountPlace.connect(rearrange, this->signalHolder_);
+    getSettings()->layoutTitlePlace.connect(rearrange, this->signalHolder_);
+}
+
+void Window::applyTitlebarLayout()
+{
+    auto *title = this->titlebarTitle();
+    if (title == nullptr || this->settingsButton_ == nullptr ||
+        this->userLabel_ == nullptr)
+    {
+        return;
+    }
+
+    const bool gearLeft = getSettings()->layoutGearPlace.getValue() == "left";
+    const bool accountLeft =
+        getSettings()->layoutAccountPlace.getValue() == "left";
+    const auto titlePlace = getSettings()->layoutTitlePlace.getValue();
+
+    if (auto *label = dynamic_cast<Label *>(title))
+    {
+        label->setCentered(titlePlace == "center");
+    }
+    // Hidden keeps its space, so the buttons stay where they are
+    auto *effect =
+        qobject_cast<QGraphicsOpacityEffect *>(title->graphicsEffect());
+    if (titlePlace == "hidden")
+    {
+        if (effect == nullptr)
+        {
+            effect = new QGraphicsOpacityEffect(title);
+            title->setGraphicsEffect(effect);
+        }
+        effect->setOpacity(0.0);
+    }
+    else if (effect != nullptr)
+    {
+        title->setGraphicsEffect(nullptr);
+    }
+
+    std::vector<QWidget *> order;
+    if (gearLeft)
+    {
+        order.push_back(this->settingsButton_);
+    }
+    if (accountLeft)
+    {
+        order.push_back(this->userLabel_);
+    }
+    order.push_back(title);
+    order.push_back(this->streamerModeTitlebarIcon_);
+    if (!accountLeft)
+    {
+        order.push_back(this->userLabel_);
+    }
+    order.push_back(this->updateButton_);
+    if (!gearLeft)
+    {
+        order.push_back(this->settingsButton_);
+    }
+    this->setTitlebarOrder(order);
 }
 
 void Window::updateStreamerModeIcon()
