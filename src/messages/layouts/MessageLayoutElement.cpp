@@ -12,6 +12,7 @@
 #include "messages/MessageElement.hpp"
 #include "providers/seventv/SeventvPaints.hpp"
 #include "providers/twitch/TwitchEmotes.hpp"
+#include "singletons/Fonts.hpp"
 #include "singletons/helper/GifTimer.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/ThemeCustomization.hpp"
@@ -40,6 +41,46 @@
 namespace {
 
 constexpr int MODIFIER_FILTER_CACHE_KIB = 8 * 1024;
+
+// Sizes of the link preview cards, before scaling
+constexpr qreal LINK_PREVIEW_PADDING = 5.0;
+constexpr qreal LINK_PREVIEW_MAX_WIDTH = 460.0;
+constexpr QSizeF LINK_PREVIEW_THUMBNAIL{80.0, 45.0};
+
+/// Doesn't depend on whether the picture has loaded, so chat doesn't jump when
+/// it appears
+QSizeF linkPreviewSize(const QString &title, const QString &description,
+                       bool hasThumbnail, qreal maxWidth, float scale)
+{
+    using namespace chatterino;
+
+    auto *fonts = getApp()->getFonts();
+    qreal textWidth = 0;
+    qreal height = 0;
+    const auto addLine = [&](const QString &text, FontStyle style) {
+        if (text.isEmpty())
+        {
+            return;
+        }
+        const auto metrics = fonts->getFontMetrics(style, scale);
+        textWidth =
+            std::max<qreal>(textWidth, metrics.horizontalAdvance(text) + 1);
+        height += metrics.height();
+    };
+    addLine(title, FontStyle::ChatMediumBold);
+    addLine(description, FontStyle::ChatMediumSmall);
+
+    const qreal pad = LINK_PREVIEW_PADDING * scale;
+    qreal width = textWidth + pad * 2;
+    if (hasThumbnail)
+    {
+        height = std::max(height, LINK_PREVIEW_THUMBNAIL.height() * scale);
+        width +=
+            LINK_PREVIEW_THUMBNAIL.width() * scale + (textWidth > 0 ? pad : 0);
+    }
+    return {std::min({width, maxWidth, LINK_PREVIEW_MAX_WIDTH * scale}),
+            height + pad * 2};
+}
 
 struct ModifierFilterKey {
     qint64 pixmapCacheKey{};
@@ -2658,6 +2699,145 @@ int ClientDetectionLayoutElement::getMouseOverIndex(QPointF) const
 }
 
 qreal ClientDetectionLayoutElement::getXFromIndex(size_t index)
+{
+    return index == 0 ? this->getRect().left() : this->getRect().right();
+}
+
+LinkPreviewLayoutElement::LinkPreviewLayoutElement(MessageElement &creator,
+                                                   QString title,
+                                                   QString description,
+                                                   ImagePtr thumbnail,
+                                                   qreal maxWidth, float scale)
+    : MessageLayoutElement(
+          creator, linkPreviewSize(title, description, thumbnail != nullptr,
+                                   maxWidth, scale))
+    , title_(std::move(title))
+    , description_(std::move(description))
+    , thumbnail_(std::move(thumbnail))
+    , scale_(scale)
+{
+}
+
+const QString &LinkPreviewLayoutElement::title() const
+{
+    return this->title_;
+}
+
+const QString &LinkPreviewLayoutElement::description() const
+{
+    return this->description_;
+}
+
+const ImagePtr &LinkPreviewLayoutElement::thumbnail() const
+{
+    return this->thumbnail_;
+}
+
+void LinkPreviewLayoutElement::addCopyTextToString(QString & /*str*/,
+                                                   uint32_t /*from*/,
+                                                   uint32_t /*to*/) const
+{
+}
+
+size_t LinkPreviewLayoutElement::getSelectionIndexCount() const
+{
+    return 0;
+}
+
+void LinkPreviewLayoutElement::paint(QPainter &painter,
+                                     const MessageColors &messageColors)
+{
+    const auto rect = this->getRect();
+    const qreal pad = LINK_PREVIEW_PADDING * this->scale_;
+    const qreal radius = 4.0 * this->scale_;
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+
+    auto background = messageColors.regularText;
+    background.setAlpha(20);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(background);
+    painter.drawRoundedRect(rect, radius, radius);
+
+    auto inner = rect.adjusted(pad, pad, -pad, -pad);
+    if (this->thumbnail_)
+    {
+        const QRectF box(inner.left(), inner.top(),
+                         std::min(LINK_PREVIEW_THUMBNAIL.width() * this->scale_,
+                                  inner.width()),
+                         LINK_PREVIEW_THUMBNAIL.height() * this->scale_);
+        const auto pixmap = this->thumbnail_->pixmapOrLoad();
+        if (pixmap && !pixmap->isNull())
+        {
+            // Fill the box, cutting off what doesn't fit
+            const QSizeF source(pixmap->size());
+            const auto part = box.size().scaled(source, Qt::KeepAspectRatio);
+            QPainterPath clip;
+            clip.addRoundedRect(box, radius * 0.6, radius * 0.6);
+            painter.save();
+            painter.setClipPath(clip, Qt::IntersectClip);
+            painter.drawPixmap(
+                box, *pixmap,
+                QRectF(QPointF((source.width() - part.width()) / 2,
+                               (source.height() - part.height()) / 2),
+                       part));
+            painter.restore();
+        }
+        else
+        {
+            painter.drawRoundedRect(box, radius * 0.6, radius * 0.6);
+        }
+        inner.setLeft(box.right() + pad);
+    }
+
+    auto *fonts = getApp()->getFonts();
+    const auto titleMetrics =
+        fonts->getFontMetrics(FontStyle::ChatMediumBold, this->scale_);
+    const auto textMetrics =
+        fonts->getFontMetrics(FontStyle::ChatMediumSmall, this->scale_);
+    const qreal titleHeight =
+        this->title_.isEmpty() ? 0.0 : titleMetrics.height();
+    const qreal textHeight =
+        this->description_.isEmpty() ? 0.0 : textMetrics.height();
+    qreal y = inner.top() + (inner.height() - titleHeight - textHeight) / 2;
+    const auto drawLine = [&](const QString &text, FontStyle style,
+                              const auto &metrics, const QColor &color,
+                              qreal height) {
+        if (text.isEmpty() || inner.width() <= 0)
+        {
+            return;
+        }
+        painter.setFont(fonts->getFont(style, this->scale_));
+        painter.setPen(color);
+        painter.drawText(
+            QRectF(inner.left(), y, inner.width(), height),
+            Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine,
+            metrics.elidedText(text, Qt::ElideRight, inner.width()));
+        y += height;
+    };
+    drawLine(this->title_, FontStyle::ChatMediumBold, titleMetrics,
+             messageColors.regularText, titleHeight);
+    drawLine(this->description_, FontStyle::ChatMediumSmall, textMetrics,
+             messageColors.systemText, textHeight);
+
+    painter.restore();
+}
+
+QRegion LinkPreviewLayoutElement::paintAnimated(
+    QPainter & /*painter*/, qreal /*yOffset*/,
+    const AnimatedMessageShadow * /*shadow*/)
+{
+    return {};
+}
+
+int LinkPreviewLayoutElement::getMouseOverIndex(QPointF /*abs*/) const
+{
+    return 0;
+}
+
+qreal LinkPreviewLayoutElement::getXFromIndex(size_t index)
 {
     return index == 0 ? this->getRect().left() : this->getRect().right();
 }

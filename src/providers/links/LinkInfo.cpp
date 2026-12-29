@@ -66,6 +66,11 @@ bool LinkInfo::hasThumbnail() const
     return this->thumbnail_ && !this->thumbnail_->url().string.isEmpty();
 }
 
+bool LinkInfo::isFound() const
+{
+    return this->found_;
+}
+
 QString LinkInfo::tooltip() const
 {
     return this->tooltip_;
@@ -88,6 +93,12 @@ void LinkInfo::setState(State state)
 
     this->state_ = state;
     this->stateChanged(state);
+}
+
+void LinkInfo::setFound(bool found)
+{
+    assertInGuiThread();
+    this->found_ = found;
 }
 
 void LinkInfo::setResolvedUrl(QString resolvedUrl)

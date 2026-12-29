@@ -673,6 +673,13 @@ void GeneralPage::initLayout(GeneralPageView &layout)
     SettingWidget::checkbox("Show watch streak header", s.showWatchStreakHeader)
         ->addTo(layout);
 
+    SettingWidget::checkbox("Show link previews under messages",
+                            s.inlineLinkPreviews)
+        ->setTooltip("Shows a link's title and picture under the message, "
+                     "without hovering over it. Links are looked up the same "
+                     "way as for link tooltips. Applies to new messages.")
+        ->addTo(layout);
+
     SettingWidget::checkbox("Show emotes in the chat box while typing",
                             s.inputEmotePreviews)
         ->setTooltip("Emotes you type show as pictures. The word you're "

@@ -363,6 +363,38 @@ private:
     float badgeScale_;
 };
 
+/// From Chillerino: a card with a link's title, description and picture, shown
+/// under the message. It isn't part of the message's text, so it can't be
+/// selected or copied.
+class LinkPreviewLayoutElement : public MessageLayoutElement
+{
+public:
+    /// @param thumbnail may be null
+    LinkPreviewLayoutElement(MessageElement &creator, QString title,
+                             QString description, ImagePtr thumbnail,
+                             qreal maxWidth, float scale);
+
+    const QString &title() const;
+    const QString &description() const;
+    const ImagePtr &thumbnail() const;
+
+protected:
+    void addCopyTextToString(QString &str, uint32_t from = 0,
+                             uint32_t to = UINT32_MAX) const override;
+    size_t getSelectionIndexCount() const override;
+    void paint(QPainter &painter, const MessageColors &messageColors) override;
+    QRegion paintAnimated(QPainter &painter, qreal yOffset,
+                          const AnimatedMessageShadow *shadow) override;
+    int getMouseOverIndex(QPointF abs) const override;
+    qreal getXFromIndex(size_t index) override;
+
+private:
+    QString title_;
+    QString description_;
+    ImagePtr thumbnail_;
+    float scale_;
+};
+
 class ReplyCurveLayoutElement : public MessageLayoutElement
 {
 public:

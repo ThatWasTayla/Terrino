@@ -13,6 +13,7 @@
 #include "messages/MessageElement.hpp"
 #include "messages/Selection.hpp"
 #include "providers/colors/ColorProvider.hpp"
+#include "providers/links/LinkInfo.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/StreamerMode.hpp"
 #include "singletons/ThemeCustomization.hpp"
@@ -22,6 +23,7 @@
 #include <QApplication>
 #include <QDebug>
 #include <QPainter>
+#include <QTextDocumentFragment>
 #include <QtGlobal>
 #include <QThread>
 
@@ -29,6 +31,9 @@
 #include <limits>
 #include <optional>
 #include <utility>
+#include <vector>
+
+using namespace Qt::Literals::StringLiterals;
 
 namespace chatterino {
 
@@ -85,6 +90,75 @@ std::optional<ClientDetectionMarker> clientDetectionMarker(
     }
 
     return std::nullopt;
+}
+/// Adds a card with the title and picture of up to two links
+void addLinkPreviews(MessageLayoutContainer &container,
+                     const std::vector<LinkElement *> &links)
+{
+    constexpr int maxPreviews = 2;
+
+    QStringList shownUrls;
+    for (auto *link : links)
+    {
+        if (shownUrls.size() >= maxPreviews)
+        {
+            break;
+        }
+        const auto *info = link->linkInfo();
+        if (!info->isResolved() || !info->isFound() ||
+            shownUrls.contains(info->originalUrl()))
+        {
+            continue;
+        }
+
+        // The tooltip is HTML: the first line is the title. The link itself is
+        // already in the message.
+        const auto plain =
+            QTextDocumentFragment::fromHtml(info->tooltip()).toPlainText();
+        QString title;
+        QString description;
+        for (const auto &rawLine : plain.split(u'\n'))
+        {
+            const auto line = rawLine.simplified();
+            if (line.isEmpty() || line.startsWith(u"URL:"_s) ||
+                line == info->originalUrl() || line == info->url())
+            {
+                continue;
+            }
+            if (title.isEmpty())
+            {
+                title = line.left(300);
+                continue;
+            }
+            description = line.left(300);
+            break;
+        }
+
+        ImagePtr thumbnail;
+        const bool hideThumbnail =
+            getSettings()->streamerModeHideLinkThumbnails &&
+            getApp()->getStreamerMode()->isEnabled();
+        if (info->hasThumbnail() && !hideThumbnail &&
+            info->thumbnailSize(getSettings()->thumbnailSize) > 0 &&
+            info->thumbnail()->failureReason().isEmpty())
+        {
+            thumbnail = info->thumbnail();
+        }
+        if (title.isEmpty() && !thumbnail)
+        {
+            continue;
+        }
+
+        shownUrls.append(info->originalUrl());
+        if (!container.atStartOfLine())
+        {
+            container.breakLine();
+        }
+        container.addElementNoLineBreak(new LinkPreviewLayoutElement(
+            *link, title, description, thumbnail, container.remainingWidth(),
+            container.getScale()));
+        container.breakLine();
+    }
 }
 }
 
@@ -287,6 +361,14 @@ void MessageLayout::actuallyLayout(const MessageLayoutContext &ctx)
     }
     bool clientMarkerAdded = false;
 
+    // From Chillerino: previews under the message. Not for moderated messages,
+    // or for ones that can be shortened to a few lines.
+    const bool showLinkPreviews = getSettings()->inlineLinkPreviews &&
+                                  !messageFlags.has(MessageFlag::Disabled) &&
+                                  !(messageFlags.has(MessageFlag::Collapsed) &&
+                                    getSettings()->collpseMessagesMinLines > 0);
+    std::vector<LinkElement *> previewLinks;
+
     for (const auto &element : this->message_->elements)
     {
         if (hideClientNonce)
@@ -371,7 +453,17 @@ void MessageLayout::actuallyLayout(const MessageLayoutContext &ctx)
         }
 
         element->addToContainer(container, ctx);
+
+        if (showLinkPreviews && ctx.flags.hasAny(element->getFlags()))
+        {
+            if (auto *link = dynamic_cast<LinkElement *>(element.get()))
+            {
+                previewLinks.push_back(link);
+            }
+        }
     }
+
+    addLinkPreviews(container, previewLinks);
 
     if (this->height_ != container.getHeight())
     {

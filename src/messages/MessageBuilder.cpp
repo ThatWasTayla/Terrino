@@ -78,6 +78,7 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QStringBuilder>
+#include <QTimer>
 #include <QTimeZone>
 
 #include <algorithm>
@@ -1384,6 +1385,29 @@ void MessageBuilder::addLink(const linkparser::Parsed &parsedLink,
     }
 
     getApp()->getLinkResolver()->resolve(el->linkInfo());
+
+    // From Chillerino: once the link's title and picture arrive, lay chat out
+    // again so the preview under the message appears
+    if (getSettings()->inlineLinkPreviews && !el->linkInfo()->isLoaded())
+    {
+        QObject::connect(
+            el->linkInfo(), &LinkInfo::stateChanged,
+            QCoreApplication::instance(), [](LinkInfo::State state) {
+                static bool scheduled = false;
+                if (state != LinkInfo::State::Resolved || scheduled)
+                {
+                    return;
+                }
+                scheduled = true;
+                QTimer::singleShot(150, QCoreApplication::instance(), [] {
+                    scheduled = false;
+                    if (auto *app = tryGetApp())
+                    {
+                        app->getWindows()->forceLayoutChannelViews();
+                    }
+                });
+            });
+    }
 }
 
 bool MessageBuilder::isIgnored(const QString &originalMessage,

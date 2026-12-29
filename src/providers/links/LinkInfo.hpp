@@ -52,6 +52,10 @@ public:
 
     [[nodiscard]] bool hasThumbnail() const;
 
+    /// False if the lookup worked but found nothing about the link. The tooltip
+    /// is an error message then.
+    [[nodiscard]] bool isFound() const;
+
     [[nodiscard]] QString tooltip() const;
 
     [[nodiscard]] ImagePtr thumbnail() const;
@@ -60,6 +64,8 @@ public:
     void setThumbnailSizeRange(int minimum, int maximum);
 
     void setState(State state);
+
+    void setFound(bool found);
 
     void setResolvedUrl(QString resolvedUrl);
 
@@ -79,6 +85,7 @@ private:
     ImagePtr thumbnail_;
 
     State state_ = State::Created;
+    bool found_ = true;
     int minimumThumbnailSize_ = 0;
     int maximumThumbnailSize_ = 0;
 };

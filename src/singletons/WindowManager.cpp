@@ -20,6 +20,7 @@
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "singletons/Paths.hpp"
 #include "singletons/Settings.hpp"
+#include "singletons/StreamerMode.hpp"
 #include "singletons/Theme.hpp"
 #include "util/CombinePath.hpp"
 #include "util/FilesystemHelpers.hpp"
@@ -265,6 +266,9 @@ WindowManager::WindowManager(const Args &appArgs_, const Paths &paths,
     this->forceLayoutChannelViewsListener.add(
         settings.repeatedMessagesShowInUsercards);
     this->forceLayoutChannelViewsListener.add(settings.colorUsernames);
+    this->forceLayoutChannelViewsListener.add(settings.inlineLinkPreviews);
+    this->forceLayoutChannelViewsListener.add(
+        settings.streamerModeHideLinkThumbnails);
     this->forceLayoutChannelViewsListener.add(settings.boldUsernames);
     this->forceLayoutChannelViewsListener.add(
         settings.showBlockedTermAutomodMessages);
@@ -912,6 +916,16 @@ void WindowManager::setEmotePopupBounds(QRect bounds)
 void WindowManager::initialize()
 {
     assertInGuiThread();
+
+    // Link previews hide their pictures in streamer mode
+    auto *streamerMode = getApp()->getStreamerMode();
+    QObject::connect(streamerMode, &IStreamerMode::changed, streamerMode, [] {
+        auto *app = tryGetApp();
+        if (app != nullptr && getSettings()->inlineLinkPreviews)
+        {
+            app->getWindows()->forceLayoutChannelViews();
+        }
+    });
 
     {
         WindowLayout windowLayout;

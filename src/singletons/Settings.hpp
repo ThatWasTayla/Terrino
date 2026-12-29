@@ -1527,6 +1527,9 @@ public:
     // From Chillerino: glide and fade instead of switching instantly
     BoolSetting smoothAnimations{"/terrino/smoothAnimations", true};
 
+    // From Chillerino: a card with a link's title and picture under messages
+    BoolSetting inlineLinkPreviews{"/terrino/inlineLinkPreviews", false};
+
     // From Chillerino: emotes show as pictures in the chat box while typing
     BoolSetting inputEmotePreviews{"/terrino/inputEmotePreviews", true};
 

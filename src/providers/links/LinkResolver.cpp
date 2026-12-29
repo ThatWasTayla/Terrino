@@ -189,6 +189,7 @@ void resolveGenericLink(LinkInfo *info)
             else
             {
                 response = root["message"].toString();
+                info->setFound(false);
             }
 
             info->setTooltip(QUrl::fromPercentEncoding(response.toUtf8()));
@@ -216,7 +217,7 @@ void LinkResolver::resolve(LinkInfo *info)
         return;
     }
 
-    if (!getSettings()->linkInfoTooltip)
+    if (!getSettings()->linkInfoTooltip && !getSettings()->inlineLinkPreviews)
     {
         return;
     }
