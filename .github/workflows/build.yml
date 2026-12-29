@@ -32,119 +32,16 @@ env:
   CONAN_VERSION: 2.28.1
 
 jobs:
-  build-ubuntu-docker:
-    # Our Ubuntu builds are built using Docker images that have been pre-published.
-    # This speeds up builds for us since we do some pre-building of packages that takes a long time
-    # However, this means if you need to add a dependency to the build, you'll need to do that
-    # in the https://github.com/Chatterino/docker repository first.
-    name: "Build Ubuntu in Docker"
-    runs-on: ubuntu-latest
-    container: ${{ matrix.container }}
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-22.04
-            container: ghcr.io/chatterino/chatterino2-build-ubuntu-22.04:latest
-            qt-version: 6.7.2
-            force-lto: false
-            skip-artifact: false
-            build-appimage: true
-            plugins: true
-    env:
-      C2_ENABLE_LTO: ${{ matrix.force-lto }}
-
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-          fetch-depth: 0 # allows for tags access
-
-      - name: Fix git permission error
-        run: |
-          git config --global --add safe.directory '*'
-
-      - name: Determine build type
-        id: build-type
-        shell: bash
-        run: |
-          if [ "${CHATTERINO_BUILD_TYPE}" = "auto" ]; then
-            if git describe --exact-match --match 'v*'; then
-              echo "Auto - found release tag format"
-              echo "NIGHTLY_BUILD=Off" >> "$GITHUB_OUTPUT"
-            else
-              echo "Auto - did not find release tag format"
-              echo "NIGHTLY_BUILD=On" >> "$GITHUB_OUTPUT"
-            fi
-          elif [ "${CHATTERINO_BUILD_TYPE}" = "nightly" ]; then
-            echo "Override to nightly"
-            echo "NIGHTLY_BUILD=On" >> "$GITHUB_OUTPUT"
-          elif [ "${CHATTERINO_BUILD_TYPE}" = "stable" ]; then
-            echo "Override to stable"
-            echo "NIGHTLY_BUILD=Off" >> "$GITHUB_OUTPUT"
-          else
-            echo "Error: no build type variable set"
-            exit 1
-          fi
-
-      - name: Install native dependencies
-        run: |
-          apt-get update
-          apt-get install -y nasm meson ninja-build pkg-config libwebp-dev libwebkit2gtk-4.1-dev libjson-glib-dev libsecret-1-dev
-          pkg-config --atleast-version=2.42 webkit2gtk-4.1
-          bash .CI/build-video-dependencies.sh
-
-      - name: Build
-        run: |
-          mkdir build
-          cd build
-          CXXFLAGS=-fno-sized-deallocation cmake \
-            -DCMAKE_INSTALL_PREFIX=appdir/usr/ \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DPAJLADA_SETTINGS_USE_BOOST_FILESYSTEM=On \
-            -DUSE_PRECOMPILED_HEADERS=OFF \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=On \
-            -DCHATTERINO_LTO="$C2_ENABLE_LTO" \
-            -DCHATTERINO_STATIC_QT_BUILD=On \
-            -DCHATTERINO_NIGHTLY_BUILD=${{ steps.build-type.outputs.NIGHTLY_BUILD }} \
-            -DFORCE_JSON_GENERATION=Off \
-            -DCHATTERINO_PLUGINS=${{ case(matrix.plugins, 'On', 'Off') }} \
-            -DMOLTORINO_VELOPACK=Off \
-            -DCMAKE_PREFIX_PATH="$MOLTORINO_VIDEO_PREFIX;$Qt6_DIR/lib/cmake" \
-            -DMOLTORINO_MEDIA_TOOLS_DIR="$MOLTORINO_VIDEO_PREFIX/support/media" \
-            ..
-          cmake --build . --parallel 4
-
-      - name: Package - AppImage (Ubuntu)
-        if: matrix.build-appimage
-        run: |
-          cd build
-          sh ./../.CI/CreateAppImage.sh
-
-      - name: Upload artifact - AppImage (Ubuntu)
-        if: matrix.build-appimage
-        uses: actions/upload-artifact@v7
-        with:
-          name: Chatterino-x86_64-Qt-${{ matrix.qt-version }}.AppImage
-          path: build/Moltorino7-x86_64.AppImage
-
   build:
     name: "Build ${{ matrix.os }}, Qt ${{ matrix.qt-version }} (LTO:${{ matrix.force-lto }})"
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         include:
-          # Windows
-          - os: windows-latest
-            qt-version: 6.9.3
-            force-lto: true
-            skip-artifact: false
-          # Windows on ARM
-          - os: windows-11-arm
-            qt-version: 6.9.3
-            force-lto: true
-            skip-artifact: false
-          # macOS (ARM)
-          - os: macos-latest
+          # Windows. windows-2022 has Visual Studio 2022: libwebm doesn't
+          # compile with the Visual Studio 2026 on windows-latest. Terrino
+          # only builds for Windows x64, so the ARM and macOS builds are off.
+          - os: windows-2022
             qt-version: 6.9.3
             force-lto: true
             skip-artifact: false
@@ -185,11 +82,11 @@ jobs:
 
       - name: Install Qt6
         if: startsWith(matrix.qt-version, '6.')
-        uses: jurplel/install-qt-action@v4.3.1
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           cache: true
           cache-key-prefix: ${{ runner.os }}-QtCache-${{ matrix.qt-version }}-v2
-          modules: qtimageformats qtsvg
+          modules: qtimageformats
           version: ${{ matrix.qt-version }}
 
       # WINDOWS
@@ -211,11 +108,16 @@ jobs:
           restore-keys: |
             sccache-build-${{ matrix.os }}-${{ runner.arch }}-${{ matrix.qt-version }}
 
+      # Restore and save the Conan cache separately, so libraries
+      # that built fine are kept even when a later one fails.
       - name: Cache conan packages (Windows)
         if: startsWith(matrix.os, 'windows')
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
-          key: ${{ runner.os }}-${{ runner.arch }}-conan-user-${{ hashFiles('**/conanfile.py') }}-QT6
+          key: ${{ runner.os }}-${{ runner.arch }}-conan-user-${{ hashFiles('**/conanfile.py') }}-QT6-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-conan-user-${{ hashFiles('**/conanfile.py') }}-QT6-
+            ${{ runner.os }}-${{ runner.arch }}-conan-user-
           path: ~/.conan2/
 
       - name: Setup Python (Windows)
@@ -235,6 +137,27 @@ jobs:
       - name: Install dependencies (Windows)
         if: startsWith(matrix.os, 'windows')
         run: |
+          # libvpx's Visual Studio build can't see Conan's yasm, so put yasm
+          # next to the compiler, where Visual Studio always looks.
+          YASM_DIR="$(cygpath -u "$VCToolsInstallDir")/bin/Hostx64/x64"
+          # (done outside the repo, so the source folder stays clean)
+          YASM_TMP="$(cygpath -u "$RUNNER_TEMP")/yasm"
+          mkdir -p "$YASM_TMP"
+          (cd "$YASM_TMP" && conan install --tool-requires=yasm/1.3.0 \
+              --deployer=direct_deploy --deployer-folder=deploy)
+          cp "$(find "$YASM_TMP/deploy" -iname yasm.exe | head -n1)" "$YASM_DIR/yasm.exe"
+          "$YASM_DIR/yasm.exe" --version
+          cp "$YASM_DIR/yasm.exe" /c/Windows/yasm.exe
+          # Windows ignores PATH once it gets too long, which hides yasm from
+          # libvpx's build. Remove duplicate entries to keep it short.
+          echo "PATH length before: ${#PATH}"
+          export PATH="$(printf '%s' "$PATH" | tr ':' '\n' | awk 'NF && !seen[$0]++' | paste -sd: -)"
+          echo "PATH length after: ${#PATH}"
+          # Setup Python leaves a Windows-style PKG_CONFIG_PATH behind, which
+          # stops FFmpeg's build from finding dav1d through pkg-config.
+          unset PKG_CONFIG_PATH
+          # Use our patched copy of the libwebm recipe (fixes an MSVC error)
+          conan export conan/libwebm --version 1.0.0.32
           mkdir build
           cd build
           conan install .. \
@@ -246,6 +169,26 @@ jobs:
               -o with_openssl3=True
           conan cache clean --source --build --download "*"
         shell: bash
+
+      - name: Show FFmpeg configure log (Windows)
+        if: failure() && startsWith(matrix.os, 'windows')
+        shell: bash
+        run: |
+          for f in $(find ~/.conan2/p/b -path "*ffbuild/config.log" 2>/dev/null); do
+            echo "==== $f"; tail -n 120 "$f"
+          done
+
+      - name: Save conan packages (Windows)
+        if: always() && startsWith(matrix.os, 'windows')
+        shell: bash
+        run: conan cache clean --source --build --download "*" || true
+
+      - name: Upload conan packages cache (Windows)
+        if: always() && startsWith(matrix.os, 'windows')
+        uses: actions/cache/save@v5
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-conan-user-${{ hashFiles('**/conanfile.py') }}-QT6-${{ github.run_id }}
+          path: ~/.conan2/
 
       - name: Build (Windows)
         if: startsWith(matrix.os, 'windows')
@@ -266,7 +209,8 @@ jobs:
               -DCHATTERINO_SPELLCHECK=On `
               -DMOLTORINO_VELOPACK=Off `
               ..
-          cmake --build . --parallel 4
+          # -k 0: keep going after an error, so every error shows up in one run
+          cmake --build . --parallel 4 -- -k 0
 
       - name: Prepare build dir (windows)
         if: startsWith(matrix.os, 'windows')
@@ -327,7 +271,8 @@ jobs:
               -DCMAKE_PREFIX_PATH="$MOLTORINO_VIDEO_PREFIX" \
               -DMOLTORINO_MEDIA_TOOLS_DIR="$MOLTORINO_VIDEO_PREFIX/support/media" \
               ..
-          cmake --build . --parallel 4
+          # -k 0: keep going after an error, so every error shows up in one run
+          cmake --build . --parallel 4 -- -k 0
         shell: bash
 
       - name: Package (MacOS)
@@ -394,7 +339,7 @@ jobs:
           path: build/chatterino-macos-Qt-${{ matrix.qt-version }}-universal.dmg
 
   create-release:
-    needs: [build-ubuntu-docker, build]
+    needs: [build]
     runs-on: ubuntu-latest
     if: (github.event_name == 'push' && github.ref == 'refs/heads/chatterino7')
     permissions:
@@ -414,10 +359,7 @@ jobs:
       - name: Rename artifacts
         run: |
           ls -l
-          # Rename the macos build to indicate that it's for macOS 13.0 users
-          mv chatterino-macos-Qt-6.9.3-universal.dmg Chatterino-macOS-13.0-universal.dmg
-          # Rename Windows ARM64 to indicate that it's not well tested
-          mv chatterino-windows-arm-Qt-6.9.3.zip Experimental-ARM64-chatterino-windows-Qt-6.9.3.zip
+          # Terrino only builds for Windows x64
         working-directory: release-artifacts
         shell: bash
 
@@ -432,7 +374,9 @@ jobs:
           delimiter=$(openssl rand -hex 32)
           {
             echo "changelog<<$delimiter"
-            python3 ./.CI/format-recent-changes.py
+            # Terrino has no chatterino7 version tags, so fall
+            # back to a plain note if the changelog script can't run.
+            python3 ./.CI/format-recent-changes.py || echo "Latest Terrino build."
             echo $delimiter
           } >> "$GITHUB_OUTPUT"
         shell: bash
