@@ -1194,6 +1194,80 @@ void ChannelEventsChannel::addEmptyNotice()
 
 // ChannelEventsPopup
 
+namespace {
+
+/// The "Filter" button of a window or panel, with a check box per category
+QToolButton *makeFilterButton(
+    const std::shared_ptr<ChannelEventsChannel> &events, QWidget *parent,
+    pajlada::Signals::SignalHolder &signalHolder)
+{
+    auto *button = new QToolButton(parent);
+    button->setPopupMode(QToolButton::InstantPopup);
+    button->setToolTip(u"Choose which events show"_s);
+    auto *menu = new QMenu(button);
+    events->addFilterActions(menu);
+    button->setMenu(menu);
+
+    auto update = [button, raw = events.get()] {
+        const int hidden = raw->hiddenCategoryCount();
+        button->setText(hidden == 0
+                            ? u"Filter \u25BE"_s
+                            : u"Filter (%1 hidden) \u25BE"_s.arg(hidden));
+    };
+    update();
+    signalHolder.managedConnect(events->filterChanged, update);
+    return button;
+}
+
+/// The activity feed or mod actions as a Mod View panel
+class ChannelEventsPanel : public QWidget
+{
+public:
+    ChannelEventsPanel(ChannelEventsKind kind, const ChannelPtr &channel,
+                       Split *split, QWidget *parent)
+        : QWidget(parent)
+        , events_(ChannelEventsChannel::create(kind, channel))
+    {
+        auto *layout = new QVBoxLayout(this);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->setSpacing(0);
+
+        auto *header = new QWidget(this);
+        header->setObjectName(u"channelEventsPanelHeader"_s);
+        auto *row = new QHBoxLayout(header);
+        row->setContentsMargins(6, 3, 6, 3);
+        const auto *theme = getTheme();
+        header->setStyleSheet(
+            u"#channelEventsPanelHeader { background: %1; }"
+            u"QToolButton { color: %3; background: transparent; border: 1px "
+            u"solid %2; border-radius: 4px; padding: 1px 8px; }"
+            u"QToolButton:hover { background: %2; }"
+            u"QToolButton::menu-indicator { image: none; }"_s.arg(
+                theme->splits.header.background.name(),
+                theme->splits.header.border.name(),
+                theme->splits.header.text.name()));
+        row->addStretch(1);
+        row->addWidget(
+            makeFilterButton(this->events_, header, this->signalHolder_));
+        layout->addWidget(header);
+
+        auto *view = new ChannelView(
+            this, split, ChannelView::Context::None,
+            sanitizeScrollbackLimit(
+                getSettings()->scrollbackSplitLimit.getValue()));
+        view->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        layout->addWidget(view, 1);
+        view->setSourceChannel(channel);
+        view->setChannel(this->events_);
+    }
+
+private:
+    std::shared_ptr<ChannelEventsChannel> events_;
+    pajlada::Signals::SignalHolder signalHolder_;
+};
+
+}  // namespace
+
 void ChannelEventsPopup::showPopup(Kind kind, const ChannelPtr &channel,
                                    Split *split)
 {
@@ -1279,18 +1353,9 @@ ChannelEventsPopup::ChannelEventsPopup(Kind kind, ChannelPtr channel,
     row->addWidget(title);
     row->addStretch(1);
 
-    this->filterButton_ = new QToolButton(header);
-    this->filterButton_->setPopupMode(QToolButton::InstantPopup);
-    this->filterButton_->setToolTip(u"Choose which events show"_s);
-    auto *menu = new QMenu(this->filterButton_);
-    this->events_->addFilterActions(menu);
-    this->filterButton_->setMenu(menu);
-    row->addWidget(this->filterButton_);
+    row->addWidget(
+        makeFilterButton(this->events_, header, this->signalHolder_));
     layout->addWidget(header);
-    this->updateFilterButton();
-    this->signalHolder_.managedConnect(this->events_->filterChanged, [this] {
-        this->updateFilterButton();
-    });
 
     this->view_ =
         new ChannelView(this, split, ChannelView::Context::None,
@@ -1302,16 +1367,10 @@ ChannelEventsPopup::ChannelEventsPopup(Kind kind, ChannelPtr channel,
     this->view_->setChannel(this->events_);
 }
 
-void ChannelEventsPopup::updateFilterButton()
+QWidget *ChannelEventsPopup::createPanel(Kind kind, const ChannelPtr &channel,
+                                         Split *split, QWidget *parent)
 {
-    if (this->filterButton_ == nullptr)
-    {
-        return;
-    }
-    const int hidden = this->events_->hiddenCategoryCount();
-    this->filterButton_->setText(
-        hidden == 0 ? u"Filter \u25BE"_s
-                    : u"Filter (%1 hidden) \u25BE"_s.arg(hidden));
+    return new ChannelEventsPanel(kind, channel, split, parent);
 }
 
 }  // namespace chatterino

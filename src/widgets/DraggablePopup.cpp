@@ -30,6 +30,12 @@ bool isInteractiveDragTarget(QWidget *widget, const QWidget *popup)
     for (auto *current = widget; current != nullptr && current != popup;
          current = current->parentWidget())
     {
+        // A header marked as a drag handle always drags, even inside a
+        // container that tracks the mouse
+        if (current->property("popupDragHandle").toBool())
+        {
+            return false;
+        }
         const bool tooltipLabel =
             dynamic_cast<const Label *>(current) != nullptr &&
             dynamic_cast<const MarkdownLabel *>(current) == nullptr;
@@ -187,6 +193,57 @@ QSize DraggablePopup::preferredSize(QSize fallback) const
     return this->customSize_.boundedTo(QSize(10000, 10000)) * this->scale();
 }
 
+QWidget *DraggablePopup::takeContentForEmbedding()
+{
+    if (this->embedded_)
+    {
+        return this->embeddedContent_;
+    }
+    QWidget *content = this->getLayoutContainer();
+    if (content == this)
+    {
+        // Without the custom window frame, the content is laid out on the
+        // popup itself: move its layout (and everything in it) to a new
+        // widget
+        auto *layout = this->layout();
+        if (layout == nullptr)
+        {
+            return nullptr;
+        }
+        content = new QWidget();
+        content->setLayout(layout);
+        // Keep the popup's look: its styles and background
+        content->setObjectName(this->objectName());
+        content->setStyleSheet(this->styleSheet());
+        content->setAttribute(Qt::WA_StyledBackground, true);
+        content->setAutoFillBackground(true);
+        content->setPalette(this->palette());
+    }
+    this->embeddedContent_ = content;
+    this->embedded_ = true;
+    this->closeAutomatically_ = false;
+    // The panel decides how long the popup lives
+    this->setAttribute(Qt::WA_DeleteOnClose, false);
+    this->windowDeactivateAction = WindowDeactivateAction::Nothing;
+    this->prepareForEmbedding();
+    content->setParent(nullptr);
+    content->setMinimumSize(0, 0);
+    content->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+    return content;
+}
+
+QWidget *DraggablePopup::contentWidget()
+{
+    return this->embedded_ && this->embeddedContent_ != nullptr
+               ? this->embeddedContent_.data()
+               : this->getLayoutContainer();
+}
+
+bool DraggablePopup::isEmbedded() const
+{
+    return this->embedded_;
+}
+
 void DraggablePopup::setMinimumPopupSize(QSize size)
 {
     this->minimumPopupSize_ = size;
@@ -214,7 +271,8 @@ void DraggablePopup::reapplyPopupSize()
 
 void DraggablePopup::resizePopup(QSize suggestedSize, QSize minimumSize)
 {
-    if (this->isMaximized() || this->isFullScreen() || this->isMinimized())
+    if (this->embedded_ || this->isMaximized() || this->isFullScreen() ||
+        this->isMinimized())
     {
         return;
     }

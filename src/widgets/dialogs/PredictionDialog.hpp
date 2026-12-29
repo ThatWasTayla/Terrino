@@ -48,12 +48,14 @@ public:
 
 protected:
     void themeChangedEvent() override;
+    void prepareForEmbedding() override;
     void scaleChangedEvent(float scale) override;
     void showEvent(QShowEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    bool closesAfterAction() const;
     void buildCreateUI();
     void buildManageUI();
     void buildBettingUI();

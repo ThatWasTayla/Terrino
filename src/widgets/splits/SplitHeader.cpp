@@ -51,7 +51,10 @@
 #include "widgets/helper/AutoModReviewBar.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/helper/CommonTexts.hpp"
+#include "widgets/helper/NotebookTab.hpp"
 #include "widgets/Label.hpp"
+#include "widgets/ModViewWindow.hpp"
+#include "widgets/Notebook.hpp"
 #include "widgets/splits/Split.hpp"
 #include "widgets/splits/SplitContainer.hpp"
 #include "widgets/TooltipWidget.hpp"
@@ -94,6 +97,53 @@ void openEventsSplit(ChannelEventsKind kind, const ChannelPtr &source,
         newSplit, {.relativeSplit = split, .direction = SplitDirection::Right});
 }
 
+/// Mod View as a tab: mod actions on the left, chat in the middle, the
+/// activity feed and AutoMod on the right
+void openModViewTab(const ChannelPtr &source)
+{
+    auto &notebook = getApp()->getWindows()->getMainWindow().getNotebook();
+    auto *container = notebook.addPage(true);
+
+    auto *chat = new Split(container);
+    chat->setChannel(source);
+    const bool twitch = source->getType() == Channel::Type::Twitch;
+    if (twitch && source->hasModRights())
+    {
+        chat->setModerationMode(true);
+    }
+    container->insertSplit(chat);
+
+    auto *modActions = new Split(container);
+    modActions->setChannel(IndirectChannel(
+        ChannelEventsChannel::create(ChannelEventsKind::ModActions, source)));
+    container->insertSplit(
+        modActions, {.relativeSplit = chat, .direction = SplitDirection::Left});
+
+    auto *activity = new Split(container);
+    activity->setChannel(IndirectChannel(
+        ChannelEventsChannel::create(ChannelEventsKind::Activity, source)));
+    container->insertSplit(
+        activity, {.relativeSplit = chat, .direction = SplitDirection::Right});
+
+    if (twitch)
+    {
+        auto *automod = new Split(container);
+        automod->setChannel(getApp()->getTwitch()->getAutomodChannel());
+        automod->setAutoModChannelFilter(source->getName());
+        container->insertSplit(automod, {.relativeSplit = activity,
+                                         .direction = SplitDirection::Below});
+    }
+
+    if (auto *tab = container->getTab())
+    {
+        const auto name = source->getLocalizedName().isEmpty()
+                              ? source->getName()
+                              : source->getLocalizedName();
+        tab->setCustomTitle(QStringLiteral("Mod View: ") + name);
+    }
+    chat->setFocus(Qt::OtherFocusReason);
+}
+
 void addEventsActions(QMenu *menu, const ChannelPtr &source, Split *split)
 {
     const std::pair<ChannelEventsKind, QString> kinds[]{
@@ -110,6 +160,13 @@ void addEventsActions(QMenu *menu, const ChannelPtr &source, Split *split)
             openEventsSplit(kind, source, split);
         });
     }
+    auto *modView = menu->addMenu("Mod View");
+    modView->addAction("Open in a window", split, [source] {
+        ModViewWindow::showFor(source);
+    });
+    modView->addAction("Open in a new tab", split, [source] {
+        openModViewTab(source);
+    });
 }
 
 /// The width of the standard button.

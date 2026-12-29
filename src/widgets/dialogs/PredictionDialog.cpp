@@ -404,9 +404,14 @@ public:
         popup->setUniformItemSizes(true);
         popup->setFont(this->input_->font());
         popup->setMouseTracking(true);
-        if (auto *topLevel = this->window())
+        // The prediction styles live on the dialog's content widget
+        for (QWidget *w = this; w != nullptr; w = w->parentWidget())
         {
-            popup->setStyleSheet(topLevel->styleSheet());
+            if (!w->styleSheet().isEmpty())
+            {
+                popup->setStyleSheet(w->styleSheet());
+                break;
+            }
         }
 
         QObject::connect(popup, &QListWidget::itemClicked, this,
@@ -647,7 +652,8 @@ PredictionDialog::PredictionDialog(TwitchChannel *channel, QWidget *parent)
             int targetWidth = it.value();
             int startWidth = this->previousBarWidths_.contains(outcomeId) ? this->previousBarWidths_[outcomeId] : targetWidth;
             int newWidth = startWidth + static_cast<int>((targetWidth - startWidth) * progress);
-            auto *bar = this->findChild<QWidget*>("PredictionBar_" + outcomeId);
+            auto *bar = this->contentWidget()->findChild<QWidget *>(
+                "PredictionBar_" + outcomeId);
             if (bar) {
                 bar->setFixedWidth(newWidth);
             }
@@ -830,21 +836,24 @@ void PredictionDialog::updateInPlace()
                 : 0.0;
 
         // Update percentage labels (both 2-outcome and multi-outcome views)
-        auto *pctLabel = this->findChild<QLabel *>("PredictionPct_" + outcome.id);
+        auto *pctLabel = this->contentWidget()->findChild<QLabel *>(
+            "PredictionPct_" + outcome.id);
         if (pctLabel)
         {
             pctLabel->setText(QString::number(pct) + "%");
         }
 
         // Update return/multiplier labels (multi-outcome list view)
-        auto *returnLabel = this->findChild<QLabel *>("PredictionReturn_" + outcome.id);
+        auto *returnLabel = this->contentWidget()->findChild<QLabel *>(
+            "PredictionReturn_" + outcome.id);
         if (returnLabel)
         {
             returnLabel->setText(QString::number(multiplier, 'f', 1) + "x");
         }
 
         // Update stats labels (manage view)
-        auto *statsLabel = this->findChild<QLabel *>("PredictionStats_" + outcome.id);
+        auto *statsLabel = this->contentWidget()->findChild<QLabel *>(
+            "PredictionStats_" + outcome.id);
         if (statsLabel)
         {
             statsLabel->setText(
@@ -855,7 +864,8 @@ void PredictionDialog::updateInPlace()
         }
 
         // Update stat value labels in the 2-outcome betting view.
-        auto statWidgets = this->findChildren<QLabel *>("PredictionBetStatValue");
+        auto statWidgets = this->contentWidget()->findChildren<QLabel *>(
+            "PredictionBetStatValue");
         for (auto *w : statWidgets)
         {
             if (w->property("outcomeId").toString() != outcome.id)
@@ -883,8 +893,8 @@ void PredictionDialog::updateInPlace()
             }
         }
 
-        auto detailStatWidgets =
-            this->findChildren<QLabel *>("PredictionBetDetailValue");
+        auto detailStatWidgets = this->contentWidget()->findChildren<QLabel *>(
+            "PredictionBetDetailValue");
         for (auto *w : detailStatWidgets)
         {
             if (w->property("outcomeId").toString() != outcome.id)
@@ -936,7 +946,8 @@ void PredictionDialog::updateInPlace()
         // Capture actual current widths from widgets
         for (auto it = newTargets.constBegin(); it != newTargets.constEnd(); ++it)
         {
-            auto *bar = this->findChild<QWidget *>("PredictionBar_" + it.key());
+            auto *bar = this->contentWidget()->findChild<QWidget *>(
+                "PredictionBar_" + it.key());
             if (bar)
             {
                 this->previousBarWidths_[it.key()] = bar->width();
@@ -953,6 +964,20 @@ void PredictionDialog::updateInPlace()
 
     // Refresh the header subtitle (timer, status text)
     this->refreshHeader();
+}
+
+bool PredictionDialog::closesAfterAction() const
+{
+    // A Mod View panel stays open
+    return !this->isEmbedded() && getSettings()->predictionAutoCloseDialog;
+}
+
+void PredictionDialog::prepareForEmbedding()
+{
+    // In a Mod View panel the panel has its own close button
+    this->pinButton_->hide();
+    this->closeButton_->hide();
+    this->headerWidget_->setProperty("popupDragHandle", QVariant());
 }
 
 void PredictionDialog::themeChangedEvent()
@@ -1039,7 +1064,8 @@ void PredictionDialog::updateManageOutcomeSelection()
             ? this->manageResolveCombo_->currentData().toString()
             : this->selectedManageOutcomeId_;
 
-    for (auto *card : this->findChildren<QWidget *>("PredictionOutcomeRowCard"))
+    for (auto *card : this->contentWidget()->findChildren<QWidget *>(
+             "PredictionOutcomeRowCard"))
     {
         const bool selected =
             !selectedId.isEmpty() &&
@@ -1058,7 +1084,7 @@ void PredictionDialog::updateManageOutcomeSelection()
 
 void PredictionDialog::settleLayoutAfterResize()
 {
-    if (auto *container = this->getLayoutContainer())
+    if (auto *container = this->contentWidget())
     {
         container->updateGeometry();
         if (auto *layout = container->layout())
@@ -2052,7 +2078,7 @@ void PredictionDialog::startPrediction()
 
             self->createInFlight_ = false;
             self->channel_->refreshPrediction(true);
-            if (getSettings()->predictionAutoCloseDialog)
+            if (self->closesAfterAction())
             {
                 self->close();
             }
@@ -2308,9 +2334,7 @@ void PredictionDialog::buildManageUI()
                                              std::move(current));
                                      }
                                      self->channel_->refreshPrediction(true);
-                                     if (sameEvent &&
-                                         getSettings()
-                                             ->predictionAutoCloseDialog)
+                                     if (sameEvent && self->closesAfterAction())
                                      {
                                          self->close();
                                      }
@@ -2472,9 +2496,7 @@ void PredictionDialog::buildManageUI()
                                              std::move(current));
                                      }
                                      self->channel_->refreshPrediction(true);
-                                     if (sameEvent &&
-                                         getSettings()
-                                             ->predictionAutoCloseDialog)
+                                     if (sameEvent && self->closesAfterAction())
                                      {
                                          self->close();
                                      }
@@ -3511,7 +3533,7 @@ void PredictionDialog::buildBettingUI()
                                             }
                                         }
 
-                                        if (getSettings()->predictionAutoCloseDialog)
+                                        if (self->closesAfterAction())
                                         {
                                             self->close();
                                         }
@@ -3662,7 +3684,7 @@ void PredictionDialog::buildBettingUI()
                                     }
                                 }
 
-                                if (getSettings()->predictionAutoCloseDialog)
+                                if (self->closesAfterAction())
                                 {
                                     self->close();
                                 }
@@ -3753,13 +3775,13 @@ void PredictionDialog::refreshStyle()
                                           std::max(3, int(5 * rawScale)),
                                           std::max(3, int(5 * rawScale)));
     this->mainLayout_->setSpacing(0);
-    if (auto *separator =
-            this->findChild<QWidget *>("PredictionDialogSeparator"))
+    if (auto *separator = this->contentWidget()->findChild<QWidget *>(
+            "PredictionDialogSeparator"))
     {
         separator->setFixedHeight(scaledSeparatorHeight(rawScale));
     }
 
-    this->setStyleSheet(
+    this->contentWidget()->setStyleSheet(
         QString(R"(
             QWidget#PredictionDialogRoot {
                 background: %1;
@@ -4035,32 +4057,32 @@ void PredictionDialog::refreshStyle()
                 color: %6;
             }
         )")
-            .arg(windowBackground.name())     // %1
-            .arg(cardBackground.name())       // %2
-            .arg(borderColor.name())          // %3
-            .arg(radius)                      // %4
-            .arg(textColor.name())            // %5
-            .arg(mutedColor.name(QColor::HexArgb)) // %6
-            .arg(inputBackground.name())      // %7
-            .arg(smallRadius)                 // %8
-            .arg(inputPaddingY)               // %9
-            .arg(inputPaddingX)               // %10
-            .arg(inputMinHeight)              // %11
-            .arg(controlPaddingY)             // %12
-            .arg(controlPaddingX)             // %13
-            .arg(controlMinHeight)            // %14
-            .arg(compactControlPaddingY)      // %15
-            .arg(compactControlPaddingX)      // %16
-            .arg(compactControlMinHeight)     // %17
-            .arg(this->theme->isLightTheme() ? cardBackground.darker(104).name()
-                                             : cardBackground.lighter(108).name()) // %18
-            .arg(accentColor.name())          // %19
-            .arg(accentTextColor.name())      // %20
-            .arg(dangerColor.name())          // %21
-            .arg(scrollbarWidth)              // %22
-            .arg(scrollbarRadius)             // %23
-            .arg(scrollbarMinHeight));        // %24
-
+            .arg(windowBackground.name())           // %1
+            .arg(cardBackground.name())             // %2
+            .arg(borderColor.name())                // %3
+            .arg(radius)                            // %4
+            .arg(textColor.name())                  // %5
+            .arg(mutedColor.name(QColor::HexArgb))  // %6
+            .arg(inputBackground.name())            // %7
+            .arg(smallRadius)                       // %8
+            .arg(inputPaddingY)                     // %9
+            .arg(inputPaddingX)                     // %10
+            .arg(inputMinHeight)                    // %11
+            .arg(controlPaddingY)                   // %12
+            .arg(controlPaddingX)                   // %13
+            .arg(controlMinHeight)                  // %14
+            .arg(compactControlPaddingY)            // %15
+            .arg(compactControlPaddingX)            // %16
+            .arg(compactControlMinHeight)           // %17
+            .arg(this->theme->isLightTheme()
+                     ? cardBackground.darker(104).name()
+                     : cardBackground.lighter(108).name())  // %18
+            .arg(accentColor.name())                        // %19
+            .arg(accentTextColor.name())                    // %20
+            .arg(dangerColor.name())                        // %21
+            .arg(scrollbarWidth)                            // %22
+            .arg(scrollbarRadius)                           // %23
+            .arg(scrollbarMinHeight));                      // %24
 }
 
 }  // namespace chatterino

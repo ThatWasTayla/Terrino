@@ -9,6 +9,7 @@
 #include "widgets/BaseWindow.hpp"
 
 #include <QPoint>
+#include <QPointer>
 #include <QTimer>
 
 #include <memory>
@@ -24,7 +25,20 @@ public:
     DraggablePopup(bool closeAutomatically, QWidget *parent);
     ~DraggablePopup() override;
 
+    /// Moves the popup's content out so it can live in another window (a Mod
+    /// View panel). The popup itself stays hidden and keeps running the
+    /// content; delete it together with the panel.
+    QWidget *takeContentForEmbedding();
+    /// Where the content is: the popup, or the panel it was moved to
+    QWidget *contentWidget();
+    bool isEmbedded() const;
+
 protected:
+    /// Called once when the content is taken: hide close and pin buttons
+    virtual void prepareForEmbedding()
+    {
+    }
+
     enum class ResizeMode { Setting, Always };
 
     void enableResize(QSizeSetting &setting, QSize defaultSize = {},
@@ -69,6 +83,8 @@ private:
     QTimer saveSizeTimer_;
 
     bool isMoving_ = false;
+    bool embedded_ = false;
+    QPointer<QWidget> embeddedContent_;
 
     bool closeAutomatically_ = false;
 

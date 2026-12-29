@@ -21,7 +21,6 @@
 
 class QMenu;
 class QTimer;
-class QToolButton;
 
 namespace chatterino {
 
@@ -119,6 +118,10 @@ public:
     /// Opens the window, or brings it to the front if it's already open
     static void showPopup(Kind kind, const ChannelPtr &channel, Split *split);
 
+    /// The same list as a panel for the Mod View window
+    static QWidget *createPanel(Kind kind, const ChannelPtr &channel,
+                                Split *split, QWidget *parent);
+
     /// Twitch, YouTube, Kick and TikTok channels
     static bool supportsChannel(const ChannelPtr &channel);
 
@@ -128,11 +131,8 @@ public:
 private:
     ChannelEventsPopup(Kind kind, ChannelPtr channel, Split *split);
 
-    void updateFilterButton();
-
     std::shared_ptr<ChannelEventsChannel> events_;
     ChannelView *view_ = nullptr;
-    QToolButton *filterButton_ = nullptr;
     pajlada::Signals::SignalHolder signalHolder_;
 };
 

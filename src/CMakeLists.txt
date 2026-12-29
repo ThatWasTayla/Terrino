@@ -922,6 +922,8 @@ set(SOURCE_FILES
         widgets/Label.hpp
         widgets/MarkdownLabel.cpp
         widgets/MarkdownLabel.hpp
+        widgets/ModViewWindow.cpp
+        widgets/ModViewWindow.hpp
         widgets/Notebook.cpp
         widgets/Notebook.hpp
         widgets/OverlayWindow.cpp
