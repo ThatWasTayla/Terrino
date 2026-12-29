@@ -15,6 +15,7 @@
 #include "controllers/highlights/HighlightPhrase.hpp"
 #include "messages/Message.hpp"
 #include "providers/twitch/AccountAgeCache.hpp"
+#include "providers/twitch/LiveUserCache.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/WindowManager.hpp"
@@ -37,6 +38,7 @@ struct Compiled {
     HighlightPhrase phrase;
     FilterRecordPtr filter;
     bool usesAccountAge = false;
+    bool usesLive = false;
 };
 
 /// A message whose author's account age isn't known yet
@@ -70,6 +72,9 @@ const std::vector<Compiled> &compiledFilters()
         std::ignore = AccountAgeCache::instance().updated.connect([] {
             checkWaitingMessages();
         });
+        std::ignore = LiveUserCache::instance().updated.connect([] {
+            checkWaitingMessages();
+        });
     }
     if (dirty)
     {
@@ -87,11 +92,32 @@ const std::vector<Compiled> &compiledFilters()
                     .filter = std::move(filter),
                     .usesAccountAge = text.contains(u"author.account_age") ||
                                       text.contains(u"author.new_account"),
+                    .usesLive = text.contains(u"author.live"),
                 });
             }
         }
     }
     return items;
+}
+
+/// Whether something about the sender is still being looked up
+bool needsLookup(const Message &message, bool accountAge, bool live)
+{
+    return (accountAge &&
+            AccountAgeCache::instance().ageDays(message.userID) < 0) ||
+           (live && !LiveUserCache::instance().isKnown(message.loginName));
+}
+
+bool needsLookup(const Message &message)
+{
+    bool accountAge = false;
+    bool live = false;
+    for (const auto &item : compiledFilters())
+    {
+        accountAge |= item.usesAccountAge;
+        live |= item.usesLive;
+    }
+    return needsLookup(message, accountAge, live);
 }
 
 /// Only real chats, not /mentions, /whispers, the AutoMod queue and so on
@@ -133,6 +159,7 @@ std::optional<FilterHighlightResult> matchFilters(Channel *channel,
 
     const auto channelName = normalizeHighlightChannelName(channel->getName());
     bool needsAccountAge = false;
+    bool needsLive = false;
     for (const auto &item : items)
     {
         if (!item.phrase.getChannelScope().appliesToNormalized(
@@ -143,6 +170,7 @@ std::optional<FilterHighlightResult> matchFilters(Channel *channel,
         if (!item.filter->filter(filters::RunContext(*message, channel)))
         {
             needsAccountAge |= item.usesAccountAge;
+            needsLive |= item.usesLive;
             continue;
         }
 
@@ -182,10 +210,9 @@ std::optional<FilterHighlightResult> matchFilters(Channel *channel,
         return result;
     }
 
-    if (mayWait && needsAccountAge &&
+    if (mayWait && needsLookup(*message, needsAccountAge, needsLive) &&
         message->platform == MessagePlatform::AnyOrTwitch &&
-        !message->flags.has(MessageFlag::RecentMessage) &&
-        AccountAgeCache::instance().ageDays(message->userID) < 0)
+        !message->flags.has(MessageFlag::RecentMessage))
     {
         auto &waiting = waitingMessages();
         waiting.push_back({channel->weak_from_this(), message, Clock::now()});
@@ -210,11 +237,6 @@ void checkWaitingMessages()
         {
             continue;
         }
-        if (AccountAgeCache::instance().ageDays(message->userID) < 0)
-        {
-            remaining.push_back(item);
-            continue;
-        }
         if (message->flags.has(MessageFlag::Disabled))
         {
             continue;  // moderated in the meantime
@@ -223,6 +245,10 @@ void checkWaitingMessages()
         {
             matched = true;
             triggerFilterHighlight(channel.get(), message, *result);
+        }
+        else if (needsLookup(*message))
+        {
+            remaining.push_back(item);
         }
     }
     auto &waiting = waitingMessages();

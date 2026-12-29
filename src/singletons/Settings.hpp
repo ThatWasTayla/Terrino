@@ -1554,6 +1554,13 @@ public:
     QStringSetting raiderHighlightColor{"/terrino/highlighting/raider/color",
                                         ""};
 
+    // From Chillerino: a small red dot by the names of chatters who are live
+    BoolSetting showLiveDotOnUsernames{"/terrino/liveDotOnUsernames", true};
+    // From Chillerino: in Shared Chat, messages sent in the chat you're in get
+    // its picture too, not just the ones from other channels
+    BoolSetting showSharedChatBadgeForOwnChannel{
+        "/terrino/sharedChatBadgeForOwnChannel", true};
+
     // From Chillerino: cards that show who pinged you
     BoolSetting pingPopupInChat{"/terrino/ping/inChat", true};
     BoolSetting pingPopupOnScreen{"/terrino/ping/onScreen", true};

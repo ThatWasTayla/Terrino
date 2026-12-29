@@ -6,6 +6,7 @@
 #include "messages/Message.hpp"
 #include "messages/MessageFlag.hpp"
 #include "providers/twitch/AccountAgeCache.hpp"
+#include "providers/twitch/LiveUserCache.hpp"
 #include "providers/twitch/TwitchBadge.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
@@ -181,6 +182,21 @@ const AccessorMap &accessorMap()
             },
         },
         // From Chillerino: only for Twitch, unknown until Twitch has answered
+        {
+            u"author.live"_s,
+            {
+                Type::Bool,
+                [](RunContext ctx) {
+                    // Twitch only: other platforms' names aren't Twitch names
+                    if (ctx.message->platform != MessagePlatform::AnyOrTwitch)
+                    {
+                        return false;
+                    }
+                    return LiveUserCache::instance().isLive(
+                        ctx.message->loginName);
+                },
+            },
+        },
         {
             u"author.account_age"_s,
             {

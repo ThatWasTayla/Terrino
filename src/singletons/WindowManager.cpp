@@ -16,6 +16,7 @@
 #include "providers/kick/KickChannel.hpp"
 #include "providers/kick/KickChatServer.hpp"
 #include "providers/twitch/ActivityChannel.hpp"
+#include "providers/twitch/LiveUserCache.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "singletons/Paths.hpp"
@@ -314,6 +315,10 @@ WindowManager::WindowManager(const Args &appArgs_, const Paths &paths,
         settings.clientDetectionAbnormalColor);
     this->repaintVisibleChatWidgetsListener.add(
         this->themes.repaintVisibleChatWidgets_);
+    this->repaintVisibleChatWidgetsListener.add(
+        settings.showLiveDotOnUsernames);
+    this->repaintVisibleChatWidgetsListener.add(
+        LiveUserCache::instance().updated);
 
     this->saveTimer = new QTimer(this);
 

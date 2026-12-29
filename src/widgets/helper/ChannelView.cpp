@@ -44,6 +44,7 @@
 #include "providers/translation/Translator.hpp"
 #include "providers/twitch/AccountAgeCache.hpp"
 #include "providers/twitch/ActivityChannel.hpp"
+#include "providers/twitch/LiveUserCache.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
@@ -1835,6 +1836,15 @@ ChannelView::ChannelView(InternalCtor /*tag*/, QWidget *parent, Split *split,
             if (this->channelFilters_ &&
                 (this->channelFilters_->mentions(u"author.account_age") ||
                  this->channelFilters_->mentions(u"author.new_account")))
+            {
+                this->refilterMessages();
+            }
+        });
+
+    this->signalHolder_.managedConnect(
+        LiveUserCache::instance().updated, [this] {
+            if (this->channelFilters_ &&
+                this->channelFilters_->mentions(u"author.live"))
             {
                 this->refilterMessages();
             }

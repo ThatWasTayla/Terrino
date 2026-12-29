@@ -2745,6 +2745,16 @@ MoltorinoPage::MoltorinoPage()
             "includes more than one channel.")
         ->addTo(*view);
 
+    SettingWidget::checkbox(
+        "Show the Shared Chat badge on this chat's messages too",
+        s.showSharedChatBadgeForOwnChannel)
+        ->setTooltip(
+            "During Shared Chat, messages from the other channels get their "
+            "channel's picture next to the name. With this on, messages sent "
+            "in the chat you're in get its picture too, so every message "
+            "shows where it came from.")
+        ->addTo(*view);
+
     SettingWidget::checkbox("Show follow button in usercards",
                             s.showFollowButtonInUsercard)
         ->setTooltip("Show a button for following or unfollowing the channel "

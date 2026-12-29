@@ -637,6 +637,8 @@ set(SOURCE_FILES
 
         providers/twitch/AccountAgeCache.cpp
         providers/twitch/AccountAgeCache.hpp
+        providers/twitch/LiveUserCache.cpp
+        providers/twitch/LiveUserCache.hpp
         providers/twitch/ActivityChannel.cpp
         providers/twitch/ActivityChannel.hpp
         providers/twitch/ActivityFeed.cpp

@@ -155,6 +155,8 @@ void askForPattern(QWidget *parent, bool filter,
               "old<br>"
               "<code>author.account_age &lt; 30</code> &nbsp;accounts under a "
               "month old<br>"
+              "<code>author.live</code> &nbsp;chatters who are live right "
+              "now<br>"
               "<code>author.subbed &amp;&amp; author.sub_length &gt;= 12</code>"
             : "Highlight messages that match a regular expression. For "
               "example <code>\\b(hi|hello)\\b</code> or "
@@ -2623,8 +2625,8 @@ HighlightingPage::HighlightingPage()
             {
                 auto description = filterHighlights.emplace<QLabel>(
                     "Highlight messages that match a filter instead of words, "
-                    "for example new accounts (author.new_account). Filters "
-                    "use "
+                    "for example new accounts (author.new_account) or "
+                    "chatters who are live (author.live). Filters use "
                     "the same language as Settings > Filters. Double-click a "
                     "filter to edit it. Filters in red have a mistake and "
                     "don't do anything.\n"
