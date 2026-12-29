@@ -65,6 +65,8 @@ public:
     bool isEditFirstWord() const;
     QString getInputText() const;
     void insertText(const QString &text);
+    /// Starts a whisper, or changes who the one being typed goes to
+    void setWhisperTarget(const QString &username) const;
     void focusEditor(Qt::FocusReason reason);
 
     void setReply(MessagePtr target, std::weak_ptr<Channel> channel);

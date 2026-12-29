@@ -19,10 +19,10 @@
 #include "controllers/ignores/HiddenUserController.hpp"
 #include "controllers/userdata/UserDataController.hpp"
 #include "messages/Emote.hpp"
+#include "messages/Link.hpp"
 #include "messages/Message.hpp"
 #include "messages/MessageBuilder.hpp"
 #include "messages/MessageElement.hpp"
-#include "messages/Link.hpp"
 #include "providers/badgehq/BadgeHQBadges.hpp"
 #include "providers/bluzyrino/BluzyrinoBadges.hpp"
 #include "providers/bttv/BttvBadges.hpp"
@@ -32,7 +32,6 @@
 #include "providers/homies/HomiesBadges.hpp"
 #include "providers/IvrApi.hpp"
 #include "providers/jilchat/JilChatBadges.hpp"
-#include "providers/wydios/WydiosBadges.hpp"
 #include "providers/kick/KickAccount.hpp"
 #include "providers/kick/KickApi.hpp"
 #include "providers/kick/KickChatServer.hpp"
@@ -48,13 +47,14 @@
 #include "providers/tiktok/TikTokEmotes.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/api/TwitchGql.hpp"
-#include "providers/twitch/TwitchBadge.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
+#include "providers/twitch/TwitchBadge.hpp"
 #include "providers/twitch/TwitchBadges.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "providers/twitch/TwitchNameHistory.hpp"
 #include "providers/twitch/TwitchUsers.hpp"
+#include "providers/wydios/WydiosBadges.hpp"
 #include "providers/youtube/YouTubeAccount.hpp"
 #include "providers/youtube/YouTubeChannel.hpp"
 #include "providers/youtube/YouTubeMessageBuilder.hpp"
@@ -72,18 +72,18 @@
 #include "util/LayoutCreator.hpp"
 #include "util/PostToThread.hpp"
 #include "util/Twitch.hpp"
-#include "widgets/TooltipWidget.hpp"
 #include "widgets/buttons/DrawnButton.hpp"
 #include "widgets/buttons/LabelButton.hpp"
 #include "widgets/buttons/PixmapButton.hpp"
 #include "widgets/dialogs/EditUserNotesDialog.hpp"
 #include "widgets/dialogs/ModeratorCommentsView.hpp"
-#include "widgets/dialogs/UserLogsView.hpp"
 #include "widgets/dialogs/UserBadgesView.hpp"
+#include "widgets/dialogs/UserLogsView.hpp"
 #include "widgets/dialogs/UserRolesView.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/helper/Line.hpp"
 #include "widgets/helper/LiveIndicator.hpp"
+#include "widgets/helper/RowWrapLayout.hpp"
 #include "widgets/helper/ScalingSpacerItem.hpp"
 #include "widgets/Label.hpp"
 #include "widgets/layout/FlowLayout.hpp"
@@ -91,15 +91,16 @@
 #include "widgets/Notebook.hpp"
 #include "widgets/Scrollbar.hpp"
 #include "widgets/splits/Split.hpp"
+#include "widgets/splits/SplitInput.hpp"
+#include "widgets/TooltipWidget.hpp"
 #include "widgets/Window.hpp"
 
 #include <IrcMessage>
-#include <QCache>
 #include <QBuffer>
-#include <QCryptographicHash>
-#include <QImageReader>
+#include <QCache>
 #include <QCheckBox>
 #include <QColor>
+#include <QCryptographicHash>
 #include <QDate>
 #include <QDesktopServices>
 #include <QDialog>
@@ -107,14 +108,19 @@
 #include <QFileInfo>
 #include <QFontMetrics>
 #include <QFrame>
-#include <QHash>
-#include <QHBoxLayout>
-#include <QLabel>
 #include <QGridLayout>
 #include <QGuiApplication>
+#include <QHash>
+#include <QHBoxLayout>
 #include <QHelpEvent>
 #include <QIcon>
+#include <QImageReader>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeyEvent>
+#include <QLabel>
+#include <QLinearGradient>
 #include <QLineEdit>
 #include <QLocale>
 #include <QMenu>
@@ -125,25 +131,25 @@
 #include <QPainterPath>
 #include <QPointer>
 #include <QPushButton>
+#include <QShowEvent>
 #include <QStackedWidget>
+#include <QStringBuilder>
 #include <QSvgRenderer>
 #include <QTimer>
 #include <QTimeZone>
 #include <QToolTip>
 #include <QUrl>
 #include <QUrlQuery>
-#include <QShowEvent>
-#include <QStringBuilder>
 #include <QVBoxLayout>
 #include <QWidgetAction>
-#include <QLinearGradient>
 
-#include <tuple>
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <functional>
-#include <memory>
 #include <limits>
+#include <memory>
+#include <tuple>
 #include <utility>
 
 namespace {
@@ -1137,6 +1143,209 @@ QString formatUsercardCount(int count, const QString &unit)
         .arg(count)
         .arg(unit)
         .arg(count == 1 ? QString() : QStringLiteral("s"));
+}
+
+/// "3 years, 2 months ago", "5 days ago", "today"
+QString accountAge(const QDateTime &created)
+{
+    if (!created.isValid())
+    {
+        return {};
+    }
+    const auto from = created.toUTC().date();
+    const auto to = QDateTime::currentDateTimeUtc().date();
+    const auto days = from.daysTo(to);
+    if (days < 1)
+    {
+        return QStringLiteral("today");
+    }
+    if (days < 31)
+    {
+        return days == 1 ? QStringLiteral("1 day ago")
+                         : QStringLiteral("%1 days ago").arg(days);
+    }
+    int months = (to.year() - from.year()) * 12 + to.month() - from.month();
+    if (to.day() < from.day())
+    {
+        --months;
+    }
+    months = std::max(months, 1);
+    const int years = months / 12;
+    const int rest = months % 12;
+    auto plural = [](int n, const char *word) {
+        return QStringLiteral("%1 %2%3").arg(n).arg(QLatin1String(word),
+                                                    n == 1 ? "" : "s");
+    };
+    if (years == 0)
+    {
+        return plural(months, "month") + QStringLiteral(" ago");
+    }
+    if (rest == 0 || years >= 10)
+    {
+        return plural(years, "year") + QStringLiteral(" ago");
+    }
+    return plural(years, "year") + QStringLiteral(", ") +
+           plural(rest, "month") + QStringLiteral(" ago");
+}
+
+/// "2024-03-01 (2 years ago)"
+QString createdWithAge(const QDateTime &created)
+{
+    const auto date = created.toLocalTime().date().toString(Qt::ISODate);
+    const auto age = accountAge(created);
+    return age.isEmpty()
+               ? date
+               : date + QStringLiteral(" (") + age + QStringLiteral(")");
+}
+
+/// The largest picture in a list of {"url": ..., "width": ...} entries that
+/// usercards can still show (they skip anything wider than 2048 pixels, and
+/// YouTube's biggest banners are 2560)
+QString biggestImage(const QJsonArray &images)
+{
+    QString best;
+    int bestWidth = -1;
+    QString smallest;
+    int smallestWidth = INT_MAX;
+    for (const auto &value : images)
+    {
+        const auto image = value.toObject();
+        const int width = image.value("width").toInt();
+        const auto url = image.value("url").toString();
+        if (url.isEmpty())
+        {
+            continue;
+        }
+        if (width <= 1600 && width >= bestWidth)
+        {
+            best = url;
+            bestWidth = width;
+        }
+        if (width < smallestWidth)
+        {
+            smallest = url;
+            smallestWidth = width;
+        }
+    }
+    return best.isEmpty() ? smallest : best;
+}
+
+/// Looks through YouTube's channel data for the banner picture, wherever
+/// the current page layout keeps it
+QString findYouTubeBanner(const QJsonValue &value, int depth = 0)
+{
+    if (depth > 40)
+    {
+        return {};
+    }
+    if (value.isObject())
+    {
+        const auto object = value.toObject();
+        // Current layout
+        const auto viewModel = object.value("imageBannerViewModel").toObject();
+        if (!viewModel.isEmpty())
+        {
+            const auto url = biggestImage(
+                viewModel.value("image").toObject().value("sources").toArray());
+            if (!url.isEmpty())
+            {
+                return url;
+            }
+        }
+        // Older layout
+        const auto banner = object.value("banner").toObject();
+        if (banner.contains("thumbnails"))
+        {
+            const auto url = biggestImage(banner.value("thumbnails").toArray());
+            if (!url.isEmpty())
+            {
+                return url;
+            }
+        }
+        for (auto it = object.begin(); it != object.end(); ++it)
+        {
+            const auto found = findYouTubeBanner(it.value(), depth + 1);
+            if (!found.isEmpty())
+            {
+                return found;
+            }
+        }
+    }
+    else if (value.isArray())
+    {
+        for (const auto &item : value.toArray())
+        {
+            const auto found = findYouTubeBanner(item, depth + 1);
+            if (!found.isEmpty())
+            {
+                return found;
+            }
+        }
+    }
+    return {};
+}
+
+/// The first object under `key` anywhere in a JSON tree
+QJsonObject findJsonObject(const QJsonValue &value, const QString &key,
+                           int depth = 0)
+{
+    if (depth > 40)
+    {
+        return {};
+    }
+    if (value.isObject())
+    {
+        const auto object = value.toObject();
+        if (auto it = object.find(key); it != object.end() && it->isObject())
+        {
+            return it->toObject();
+        }
+        for (auto it = object.begin(); it != object.end(); ++it)
+        {
+            auto found = findJsonObject(it.value(), key, depth + 1);
+            if (!found.isEmpty())
+            {
+                return found;
+            }
+        }
+    }
+    else if (value.isArray())
+    {
+        for (const auto &item : value.toArray())
+        {
+            auto found = findJsonObject(item, key, depth + 1);
+            if (!found.isEmpty())
+            {
+                return found;
+            }
+        }
+    }
+    return {};
+}
+
+/// YouTube writes text as a plain string, {"content": ...} or
+/// {"simpleText": ...}
+QString youtubeText(const QJsonValue &value)
+{
+    if (value.isString())
+    {
+        return value.toString();
+    }
+    const auto object = value.toObject();
+    if (object.contains(QStringLiteral("content")))
+    {
+        return object.value(QStringLiteral("content")).toString();
+    }
+    if (object.contains(QStringLiteral("simpleText")))
+    {
+        return object.value(QStringLiteral("simpleText")).toString();
+    }
+    QString text;
+    for (const auto &run : object.value(QStringLiteral("runs")).toArray())
+    {
+        text += run.toObject().value(QStringLiteral("text")).toString();
+    }
+    return text;
 }
 
 QString formatUsercardYearsMonths(int totalMonths)
@@ -2482,9 +2691,9 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
     layout.emplace<Line>(false);
 
     // second line
-    auto user = layout.emplace<QHBoxLayout>().withoutMargin();
+    // At most 6 buttons per row; the rest go on a row underneath
+    auto user = layout.emplace<RowWrapLayout>(6).withoutMargin();
     {
-        user->addStretch(1);
         auto usercard = user.emplace<LabelButton>("Usercard", this)
                             .assign(&this->ui_.usercardLabel);
         auto comments = user.emplace<LabelButton>("Comments", this)
@@ -2528,6 +2737,14 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
         auto crossUnbanAction = user.emplace<LabelButton>("Cross unban", this)
                                     .assign(&this->ui_.crossUnbanActionLabel);
         crossUnbanAction->hide();
+        auto whisperAction = user.emplace<LabelButton>("Whisper", this);
+        whisperAction->setObjectName("UsercardWhisper");
+        whisperAction->setToolTip("Start a whisper to this user");
+        whisperAction->hide();
+        auto shoutoutAction = user.emplace<LabelButton>("Shoutout", this);
+        shoutoutAction->setObjectName("UsercardShoutout");
+        shoutoutAction->setToolTip("Give this user's channel a shoutout");
+        shoutoutAction->hide();
         auto mod = user.emplace<PixmapButton>(this);
         mod->setPixmap(getResources().buttons.mod);
         mod->setScaleIndependentSize(30, 30);
@@ -2540,8 +2757,6 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
         auto unvip = user.emplace<PixmapButton>(this);
         unvip->setPixmap(getResources().buttons.unvip);
         unvip->setScaleIndependentSize(30, 30);
-
-        user->addStretch(1);
 
         QObject::connect(usercard.getElement(), &Button::leftClicked,
                          this, [this] { this->openPlatformUsercard(); });
@@ -2601,6 +2816,25 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
                                  QStringLiteral("/crossunban"));
                          });
 
+        QObject::connect(
+            whisperAction.getElement(), &Button::leftClicked, this, [this] {
+                if (this->userName_.isEmpty() || this->split_ == nullptr)
+                {
+                    return;
+                }
+                this->split_->getInput().setWhisperTarget(this->userName_);
+                this->split_->window()->activateWindow();
+                this->split_->getInput().focusEditor(Qt::MouseFocusReason);
+            });
+
+        QObject::connect(shoutoutAction.getElement(), &Button::leftClicked,
+                         this, [this] {
+                             QString value = "/shoutout " + this->userName_;
+                             value = getApp()->getCommands()->execCommand(
+                                 value, this->underlyingChannel_, false);
+                             this->underlyingChannel_->sendMessage(value);
+                         });
+
         QObject::connect(mod.getElement(), &Button::leftClicked, [this] {
             QString value = "/mod " + this->userName_;
             value = getApp()->getCommands()->execCommand(
@@ -2629,37 +2863,51 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
         // userstate
         // We can safely ignore this signal connection since this is a private signal, and
         // we only connect once
-        std::ignore = this->userStateChanged_.connect([this, mod, unmod, vip,
-                                                       unvip]() mutable {
-            TwitchChannel *twitchChannel =
-                dynamic_cast<TwitchChannel *>(this->underlyingChannel_.get());
+        std::ignore = this->userStateChanged_.connect(
+            [this, mod, unmod, vip, unvip, whisperAction,
+             shoutoutAction]() mutable {
+                TwitchChannel *twitchChannel = dynamic_cast<TwitchChannel *>(
+                    this->underlyingChannel_.get());
 
-            bool visibilityModButtons = false;
+                bool visibilityModButtons = false;
 
-            if (!this->isYouTube_ && !this->isTikTok_ && twitchChannel)
-            {
-                bool isMyself =
-                    QString::compare(getApp()
-                                         ->getAccounts()
-                                         ->twitch.getCurrent()
-                                         ->getUserName(),
-                                     this->userName_, Qt::CaseInsensitive) == 0;
+                if (!this->isYouTube_ && !this->isTikTok_ && twitchChannel)
+                {
+                    bool isMyself = QString::compare(getApp()
+                                                         ->getAccounts()
+                                                         ->twitch.getCurrent()
+                                                         ->getUserName(),
+                                                     this->userName_,
+                                                     Qt::CaseInsensitive) == 0;
 
-                const bool canManageRoles =
-                    twitchChannel->isBroadcaster() ||
-                    (getSettings()->showLeadModRoleButtons &&
-                     twitchChannel->isLeadMod());
+                    const bool canManageRoles =
+                        twitchChannel->isBroadcaster() ||
+                        (getSettings()->showLeadModRoleButtons &&
+                         twitchChannel->isLeadMod());
 
-                visibilityModButtons =
-                    canManageRoles && !isMyself && !this->isBroadcaster_;
-            }
-            mod->setVisible(visibilityModButtons);
-            unmod->setVisible(visibilityModButtons);
-            vip->setVisible(visibilityModButtons);
-            unvip->setVisible(visibilityModButtons);
-            this->updateUserRolesContext();
-            this->refreshUsercardActionPlacements();
-        });
+                    visibilityModButtons =
+                        canManageRoles && !isMyself && !this->isBroadcaster_;
+                }
+                const auto currentUser =
+                    getApp()->getAccounts()->twitch.getCurrent();
+                const bool isOtherTwitchUser =
+                    !this->isYouTube_ && !this->isTikTok_ && !this->isKick_ &&
+                    !this->userName_.isEmpty() && !currentUser->isAnon() &&
+                    currentUser->getUserName().compare(
+                        this->userName_, Qt::CaseInsensitive) != 0;
+                whisperAction->setVisible(isOtherTwitchUser &&
+                                          this->split_ != nullptr);
+                // For mods and the streamer, but not for the channel's own streamer
+                shoutoutAction->setVisible(
+                    isOtherTwitchUser && twitchChannel != nullptr &&
+                    twitchChannel->hasModRights() && !this->isBroadcaster_);
+                mod->setVisible(visibilityModButtons);
+                unmod->setVisible(visibilityModButtons);
+                vip->setVisible(visibilityModButtons);
+                unvip->setVisible(visibilityModButtons);
+                this->updateUserRolesContext();
+                this->refreshUsercardActionPlacements();
+            });
     }
 
     this->customActions_ = layout.emplace<BaseWidget>(this).getElement();
@@ -2763,6 +3011,13 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
     this->ui_.rolesView = new UserRolesView(activityStack);
     this->ui_.rolesView->setRoleManagementCallback(
         [this](QWidget *anchor) { this->showRoleManagementMenu(anchor); });
+    this->ui_.rolesView->setOpenUserCallback([this](const QString &login) {
+        auto *popup =
+            new UserInfoPopup(getSettings()->autoCloseUserPopup, this->split_);
+        popup->setData(login, this->underlyingChannel_);
+        popup->show();
+        popup->move(this->pos() + QPoint(24, 24));
+    });
     this->ui_.rolesView->refreshStyle(this->scale());
     activityStack->addWidget(this->ui_.rolesView);
     this->ui_.badgesView = new UserBadgesView(activityStack);
@@ -3493,6 +3748,7 @@ void UserInfoPopup::refreshBannerVisibility()
 void UserInfoPopup::resetTargetState()
 {
     this->loadIvrBanner({});
+    this->setAvatarLivePreview({}, {});
     ++this->userDataRequestGeneration_;
     ++this->seventvUserRequestGeneration_;
     this->twitchUserStateConnection_.reset();
@@ -4920,9 +5176,8 @@ void UserInfoPopup::updateUserData()
         {
             auto createdAt =
                 QDateTime::fromString(user.createdAt, Qt::ISODateWithMs);
-            auto createdStr =
-                createdAt.toLocalTime().date().toString(Qt::ISODate);
-            this->ui_.createdDateLabel->setText(TEXT_CREATED.arg(createdStr));
+            this->ui_.createdDateLabel->setText(
+                TEXT_CREATED.arg(createdWithAge(createdAt)));
             this->ui_.createdDateLabel->setToolTip(
                 formatLongFriendlyDuration(createdAt,
                                            QDateTime::currentDateTimeUtc()) +
@@ -4978,10 +5233,20 @@ void UserInfoPopup::updateUserData()
                 {
                     this->ui_.liveIndicator->setViewers(stream.viewerCount);
                     this->ui_.liveIndicator->show();
+                    auto thumbnail = stream.thumbnailUrl;
+                    thumbnail.replace(u"{width}"_s, u"320"_s)
+                        .replace(u"{height}"_s, u"180"_s);
+                    this->setAvatarLivePreview(
+                        thumbnail, stream.title.toHtmlEscaped() + u"<br>"_s +
+                                       stream.gameName.toHtmlEscaped() +
+                                       u" · "_s +
+                                       localizeNumbers(stream.viewerCount) +
+                                       u" viewers"_s);
                 }
                 else
                 {
                     this->ui_.liveIndicator->hide();
+                    this->setAvatarLivePreview({}, {});
                 }
             },
             [id{user.id}]() {
@@ -5585,6 +5850,16 @@ void UserInfoPopup::updateKickUserData()
         self->helixAvatarUrl_ = channel.user.profilePictureURL.value_or(
             u"https://kick.com/img/default-profile-pictures/default-avatar-2.webp"_s);
         self->updateAvatarUrl();
+        self->loadIvrBanner(channel.bannerUrl);
+        if (channel.isLive.value_or(false) && channel.channelID != 0)
+        {
+            self->setAvatarLivePreview(
+                u"https://web.kick.com/api/v1/channels/%1/thumbnail.jpeg"
+                u"?height=180"_s.arg(channel.channelID),
+                channel.streamTitle.toHtmlEscaped() + u"<br>"_s +
+                    channel.categoryName.toHtmlEscaped() + u" · "_s +
+                    localizeNumbers(channel.viewerCount) + u" viewers"_s);
+        }
         self->updateNotes();
 
         self->ui_.nameLabel->setText(channel.user.username);
@@ -5596,9 +5871,8 @@ void UserInfoPopup::updateKickUserData()
             channel.user.username, self->underlyingChannel_->getName()));
         if (getSettings()->showUsercardCreatedDate)
         {
-            self->ui_.createdDateLabel->setText(TEXT_CREATED.arg(
-                channel.chatroom.createdAt.toLocalTime().date().toString(
-                    Qt::ISODate)));
+            self->ui_.createdDateLabel->setText(
+                TEXT_CREATED.arg(createdWithAge(channel.chatroom.createdAt)));
             self->ui_.createdDateLabel->setToolTip(
                 formatLongFriendlyDuration(channel.chatroom.createdAt,
                                            QDateTime::currentDateTimeUtc()) +
@@ -6304,6 +6578,308 @@ void UserInfoPopup::updateUsercardColor()
                                                            : TEXT_LOADING));
     }
     this->updateUsercardStatusIcons();
+}
+
+void UserInfoPopup::setAvatarLivePreview(const QString &thumbnailUrl,
+                                         const QString &caption)
+{
+    const auto generation = ++this->livePreviewGeneration_;
+    auto *avatar = this->ui_.avatarButton;
+    if (avatar == nullptr)
+    {
+        return;
+    }
+    if (thumbnailUrl.isEmpty())
+    {
+        avatar->setToolTip({});
+        return;
+    }
+    avatar->setToolTip(u"<p style=\"text-align: center;\">Live<br>"_s +
+                       caption + u"</p>"_s);
+    // Anyone who hides profile pictures on stream won't want this one either
+    if (getApp()->getStreamerMode()->isEnabled() &&
+        getSettings()->streamerModeHideUsercardAvatars)
+    {
+        return;
+    }
+    NetworkRequest(thumbnailUrl)
+        .caller(this)
+        .timeout(10000)
+        .maximumResponseSize(5 * 1024 * 1024)
+        .followRedirects(true)
+        .onSuccess([this, generation, caption](const NetworkResult &result) {
+            if (generation != this->livePreviewGeneration_)
+            {
+                return;
+            }
+            this->ui_.avatarButton->setToolTip(
+                u"<p style=\"text-align: center;\"><img width=\"320\" "
+                u"height=\"180\" src=\"data:image/jpg;base64,"_s +
+                QString::fromLatin1(result.getData().toBase64()) +
+                u"\"><br>"_s + caption + u"</p>"_s);
+        })
+        .execute();
+}
+
+void UserInfoPopup::loadYouTubeBanner(const QString &channelID)
+{
+    if (this->ui_.ivrBanner == nullptr || channelID.isEmpty() ||
+        !getSettings()->showUsercardBanners)
+    {
+        return;
+    }
+    const auto generation = ++this->ivrBannerRequestGeneration_;
+
+    // YouTube's own website API for a channel's page
+    const QJsonObject payload{
+        {"context",
+         QJsonObject{
+             {"client",
+              QJsonObject{
+                  {"clientName", "WEB"},
+                  {"clientVersion", "2.20261201.01.00"},
+                  {"hl", "en"},
+              }},
+         }},
+        {"browseId", channelID},
+    };
+    NetworkRequest(
+        QUrl(QStringLiteral(
+            "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false")),
+        NetworkRequestType::Post)
+        .caller(this)
+        .timeout(15000)
+        .maximumResponseSize(16 * 1024 * 1024)
+        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                              "AppleWebKit/537.36 (KHTML, like Gecko) "
+                              "Chrome/126.0.0.0 Safari/537.36")
+        .header("Origin", "https://www.youtube.com")
+        .json(payload)
+        .onSuccess([this, generation](const NetworkResult &result) {
+            if (generation != this->ivrBannerRequestGeneration_)
+            {
+                return;
+            }
+            const auto root = result.parseJson();
+            // The banner is in the page header, not in the videos
+            auto url = findYouTubeBanner(root.value("header"));
+            if (url.isEmpty())
+            {
+                url = findYouTubeBanner(root);
+            }
+            if (url.startsWith(QStringLiteral("//")))
+            {
+                url.prepend(QStringLiteral("https:"));
+            }
+            if (!url.isEmpty())
+            {
+                this->loadIvrBanner(url);
+            }
+        })
+        .execute();
+}
+
+void UserInfoPopup::loadYouTubeAbout(const QString &channelID)
+{
+    if (channelID.isEmpty())
+    {
+        return;
+    }
+    // The channel's About section, from YouTube's own website API
+    const QJsonObject payload{
+        {"context",
+         QJsonObject{
+             {"client",
+              QJsonObject{
+                  {"clientName", "WEB"},
+                  {"clientVersion", "2.20261201.01.00"},
+                  {"hl", "en"},
+                  {"gl", "US"},
+              }},
+         }},
+        {"browseId", channelID},
+        {"params", "EgVhYm91dPIGBAoCEgA="},
+    };
+    NetworkRequest(
+        QUrl(QStringLiteral(
+            "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false")),
+        NetworkRequestType::Post)
+        .caller(this)
+        .timeout(15000)
+        .maximumResponseSize(16 * 1024 * 1024)
+        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                              "AppleWebKit/537.36 (KHTML, like Gecko) "
+                              "Chrome/126.0.0.0 Safari/537.36")
+        .header("Origin", "https://www.youtube.com")
+        .json(payload)
+        .onSuccess([self = QPointer(this),
+                    channelID](const NetworkResult &result) {
+            if (!self || !self->isYouTube_ || self->userId_ != channelID)
+            {
+                return;
+            }
+            const auto about = findJsonObject(QJsonValue(result.parseJson()),
+                                              u"aboutChannelViewModel"_s);
+            if (about.isEmpty())
+            {
+                return;
+            }
+            auto joined = youtubeText(about.value(u"joinedDateText"_s));
+            joined.remove(u"Joined"_s);
+            joined = joined.trimmed();
+            const auto date =
+                QLocale::c().toDate(joined, QStringLiteral("MMM d, yyyy"));
+            if (date.isValid() && getSettings()->showUsercardCreatedDate)
+            {
+                const QDateTime created(date, QTime(12, 0), QTimeZone::utc());
+                self->ui_.createdDateLabel->setText(u"Joined: "_s +
+                                                    createdWithAge(created));
+                self->ui_.createdDateLabel->setVisible(true);
+            }
+            else if (!joined.isEmpty() &&
+                     getSettings()->showUsercardCreatedDate)
+            {
+                self->ui_.createdDateLabel->setText(u"Joined: "_s + joined);
+                self->ui_.createdDateLabel->setVisible(true);
+            }
+
+            const auto subscribers =
+                youtubeText(about.value(u"subscriberCountText"_s));
+            if (!subscribers.isEmpty() &&
+                getSettings()->showUsercardFollowerCount)
+            {
+                self->ui_.followerCountLabel->setText(subscribers);
+                self->ui_.followerCountLabel->setVisible(true);
+            }
+            QStringList details;
+            for (const auto *key : {"videoCountText", "viewCountText"})
+            {
+                const auto text =
+                    youtubeText(about.value(QLatin1String(key))).trimmed();
+                if (!text.isEmpty())
+                {
+                    details << text;
+                }
+            }
+            const auto country = youtubeText(about.value(u"country"_s));
+            if (!country.isEmpty())
+            {
+                details << country;
+            }
+            if (!details.isEmpty())
+            {
+                self->ui_.chatterCountLabel->setText(details.join(u" · "_s));
+                self->ui_.chatterCountLabel->setVisible(true);
+            }
+            self->applyPopupSize(self->sizeHint());
+        })
+        .execute();
+}
+
+void UserInfoPopup::loadTikTokProfile()
+{
+    if (!this->isTikTok_ || this->platformHandle_.isEmpty())
+    {
+        return;
+    }
+    const auto platformHandle = this->platformHandle_;
+    auto handle = platformHandle;
+    if (handle.startsWith(u'@'))
+    {
+        handle = handle.mid(1);
+    }
+    NetworkRequest(QUrl(u"https://www.tiktok.com/@"_s + handle))
+        .caller(this)
+        .timeout(15000)
+        .maximumResponseSize(8 * 1024 * 1024)
+        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                              "AppleWebKit/537.36 (KHTML, like Gecko) "
+                              "Chrome/126.0.0.0 Safari/537.36")
+        .header("Accept-Language", "en-US,en;q=0.9")
+        .onSuccess([self = QPointer(this),
+                    platformHandle](const NetworkResult &result) {
+            if (!self || !self->isTikTok_ ||
+                self->platformHandle_ != platformHandle)
+            {
+                return;
+            }
+            // The profile page carries its data as JSON in a script tag
+            const auto &html = result.getData();
+            const QByteArray marker = "__UNIVERSAL_DATA_FOR_REHYDRATION__";
+            auto at = html.indexOf(marker);
+            if (at < 0)
+            {
+                return;
+            }
+            at = html.indexOf('>', at);
+            const auto end = html.indexOf("</script>", at);
+            if (at < 0 || end < 0)
+            {
+                return;
+            }
+            const auto root =
+                QJsonDocument::fromJson(html.mid(at + 1, end - at - 1))
+                    .object();
+            const auto info = root.value(u"__DEFAULT_SCOPE__"_s)
+                                  .toObject()
+                                  .value(u"webapp.user-detail"_s)
+                                  .toObject()
+                                  .value(u"userInfo"_s)
+                                  .toObject();
+            if (info.isEmpty())
+            {
+                return;
+            }
+            const auto user = info.value(u"user"_s).toObject();
+            auto stats = info.value(u"stats"_s).toObject();
+            auto number = [&stats, &info](const QString &key) -> qint64 {
+                auto value = stats.value(key);
+                if (value.isUndefined())
+                {
+                    value = info.value(u"statsV2"_s).toObject().value(key);
+                }
+                return value.isString() ? value.toString().toLongLong()
+                                        : value.toVariant().toLongLong();
+            };
+
+            self->ui_.followerCountLabel->setText(TEXT_FOLLOWERS.arg(
+                localizeNumbers(number(u"followerCount"_s))));
+            self->ui_.followerCountLabel->setVisible(
+                getSettings()->showUsercardFollowerCount);
+
+            QStringList details;
+            details << u"Following %1"_s.arg(
+                localizeNumbers(number(u"followingCount"_s)));
+            details << u"%1 likes"_s.arg(
+                localizeNumbers(number(u"heartCount"_s)));
+            details << u"%1 videos"_s.arg(
+                localizeNumbers(number(u"videoCount"_s)));
+            const auto region = user.value(u"region"_s).toString();
+            if (!region.isEmpty())
+            {
+                details << region;
+            }
+            self->ui_.chatterCountLabel->setText(details.join(u" · "_s));
+            self->ui_.chatterCountLabel->setVisible(true);
+
+            const auto createTime =
+                user.value(u"createTime"_s).toVariant().toLongLong();
+            if (createTime > 0 && getSettings()->showUsercardCreatedDate)
+            {
+                self->ui_.createdDateLabel->setText(TEXT_CREATED.arg(
+                    createdWithAge(QDateTime::fromSecsSinceEpoch(createTime))));
+                self->ui_.createdDateLabel->setVisible(true);
+            }
+
+            const auto bio = user.value(u"signature"_s).toString().trimmed();
+            if (!bio.isEmpty() && self->ui_.bioLabel->getText().isEmpty())
+            {
+                self->ui_.bioLabel->setText(bio);
+                self->ui_.bioLabel->setVisible(true);
+            }
+            self->applyPopupSize(self->sizeHint());
+        })
+        .execute();
 }
 
 void UserInfoPopup::loadIvrBanner(const QString &bannerUrl)
@@ -7895,6 +8471,8 @@ void UserInfoPopup::setYouTubeData(const MessagePtr &message,
     this->ui_.sevenTVUserLabel->hide();
     this->updateUserRolesContext();
     this->updateUserBadgesContext();
+    this->loadYouTubeBanner(this->userId_);
+    this->loadYouTubeAbout(this->userId_);
     this->ui_.usercardLabel->setText("YouTube");
     this->ui_.usercardLabel->setToolTip("Open YouTube channel");
     this->refreshUsercardActionPlacements();
@@ -8072,6 +8650,7 @@ void UserInfoPopup::setTikTokData(const TikTokAuthor &author,
     this->refreshLocalUserActions();
     this->userStateChanged_.invoke();
     this->applyPopupSize(this->sizeHint());
+    this->loadTikTokProfile();
 }
 
 QString UserInfoPopup::highlightIdentity() const

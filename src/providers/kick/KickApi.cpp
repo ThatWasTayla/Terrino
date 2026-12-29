@@ -256,10 +256,25 @@ KickPrivateChannelInfo::KickPrivateChannelInfo(BoostJsonObject obj)
         const auto stream = obj["livestream"].toObject();
         this->isLive = stream["is_live"].toBool();
         this->streamTitle = stream["session_title"].toQString();
+        this->viewerCount = stream["viewer_count"].toUint64();
+        for (auto category : stream["categories"].toArray())
+        {
+            this->categoryName = category.toObject()["name"].toQString();
+            break;
+        }
     }
     else if (obj["livestream"].isNull())
     {
         this->isLive = false;
+    }
+    if (obj["banner_image"].isObject())
+    {
+        this->bannerUrl = obj["banner_image"].toObject()["url"].toQString();
+    }
+    if (this->bannerUrl.isEmpty() && obj["offline_banner_image"].isObject())
+    {
+        this->bannerUrl =
+            obj["offline_banner_image"].toObject()["src"].toQString();
     }
 }
 

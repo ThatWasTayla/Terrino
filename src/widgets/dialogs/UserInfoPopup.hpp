@@ -170,6 +170,16 @@ private:
     void setFollowage(const QDateTime &followedAt);
     void updateUsercardColor();
     void loadIvrBanner(const QString &bannerUrl);
+    /// Finds a YouTube channel's banner on its page, then shows it
+    void loadYouTubeBanner(const QString &channelID);
+    /// Join date, subscribers, videos, views and country
+    void loadYouTubeAbout(const QString &channelID);
+    /// Followers, likes, videos and join date from the profile page
+    void loadTikTokProfile();
+    /// Hovering the profile picture of someone who's live shows their stream's
+    /// thumbnail. An empty URL clears it.
+    void setAvatarLivePreview(const QString &thumbnailUrl,
+                              const QString &caption);
     void applyIvrUserProfile(const IvrUserProfile &profile);
     void updateIdentityStripVisibility();
     void refreshIdentityBadges();
@@ -259,6 +269,7 @@ private:
     MessagePtr identityMessageFallback_;
     uint64_t userDataRequestGeneration_ = 0;
     uint64_t ivrBannerRequestGeneration_ = 0;
+    uint64_t livePreviewGeneration_ = 0;
     bool ivrBannerLoading_ = false;
     QString ivrBannerUrl_;
     uint64_t followageRequestGeneration_ = 0;
