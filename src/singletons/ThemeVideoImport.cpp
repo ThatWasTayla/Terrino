@@ -260,9 +260,9 @@ ThemeWallpaperData prepareThemeVideo(const QString &source,
     QTemporaryDir temporary;
     if (!temporary.isValid())
     {
-        return {{},
-                QStringLiteral(
-                    "Terrino couldn't create a temporary video file.")};
+        return {
+            {},
+            QStringLiteral("Terrino couldn't create a temporary video file.")};
     }
     const auto destination =
         temporary.filePath(QStringLiteral("background.webm"));

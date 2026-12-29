@@ -554,8 +554,8 @@ void fetchTwitchNameHistoryByUserId(
             cacheNameHistory(history);
             successCallback(std::move(history));
         })
-        .onError([failureCallback = std::move(failureCallback)](
-                     const NetworkResult &result) {
+        .onError([failureCallback =
+                      std::move(failureCallback)](const NetworkResult &result) {
             failureCallback(result.formatError());
         })
         .execute();

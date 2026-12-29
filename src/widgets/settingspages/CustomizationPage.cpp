@@ -4217,8 +4217,7 @@ void CustomizationPage::exportThemeFile()
         if (!file.open(QIODevice::WriteOnly) ||
             file.write(contents) != contents.size() || !file.commit())
         {
-            this->setStatus(u"Terrino couldn't save that theme file."_s,
-                            true);
+            this->setStatus(u"Terrino couldn't save that theme file."_s, true);
             return;
         }
         this->setStatus(removed ? u"Theme saved without its background."_s

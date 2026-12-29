@@ -999,16 +999,16 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
                 "Edit stream information or run a commercial as the "
                 "broadcaster or a verified channel editor.");
 
-            menu->addAction(
-                "Browse clips...", this->split_,
-                [managedChannel, parent = this->split_] {
-                    if (!managedChannel->roomId().isEmpty())
-                    {
-                        ClipBrowser::showFor(managedChannel->getName(),
-                                             managedChannel->roomId(),
-                                             managedChannel, parent);
-                    }
-                });
+            menu->addAction("Browse clips...", this->split_,
+                            [managedChannel, parent = this->split_] {
+                                if (!managedChannel->roomId().isEmpty())
+                                {
+                                    ClipBrowser::showFor(
+                                        managedChannel->getName(),
+                                        managedChannel->roomId(),
+                                        managedChannel, parent);
+                                }
+                            });
 
             menu->addAction(
                     "Create a clip",

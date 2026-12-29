@@ -29,7 +29,6 @@ namespace {
 
 using namespace chatterino;
 using namespace literals;
-
 }
 
 namespace chatterino {

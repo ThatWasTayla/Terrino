@@ -66,12 +66,11 @@ RestoreBackupsDialog::RestoreBackupsDialog(backup::FileData fileData,
 
     auto *layout = new QVBoxLayout(this);
 
-    auto *description =
-        new QLabel(u"Terrino " % this->fileData.fileKind.toLower() %
-                   u" failed to load: " % prevError % u"<p>" %
-                   this->fileData.fileDescription %
-                   u"<p>There are backups of this file.<br>Do you want to "
-                   u"restore the selected backup?");
+    auto *description = new QLabel(
+        u"Terrino " % this->fileData.fileKind.toLower() % u" failed to load: " %
+        prevError % u"<p>" % this->fileData.fileDescription %
+        u"<p>There are backups of this file.<br>Do you want to "
+        u"restore the selected backup?");
     layout->addWidget(description);
 
     auto *hbox = new QHBoxLayout;

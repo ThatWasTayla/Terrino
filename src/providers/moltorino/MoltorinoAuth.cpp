@@ -1813,7 +1813,8 @@ MoltorinoAuthToken resolveModerationToken(
             *errorMessage =
                 QString("No saved account has cached moderator access "
                         "for #%1. Refresh accounts in Settings -> Terrino -> "
-                        "Authentication or add the account that moderates this channel.")
+                        "Authentication or add the account that moderates this "
+                        "channel.")
                     .arg(channelLogin);
         }
         return {};
@@ -1997,18 +1998,17 @@ MoltorinoAuthToken resolveReadToken(QString *errorMessage)
 
 QString authRequiredMessage(const QString &action)
 {
-    return QString(
-               "Additional login required for %1. Add an account in Settings -> "
-               "Terrino -> Authentication, then try again.")
+    return QString("Additional login required for %1. Add an account in "
+                   "Settings -> "
+                   "Terrino -> Authentication, then try again.")
         .arg(action);
 }
 
 QString authExpiredMessage(const QString &action)
 {
-    return QString(
-               "Your saved login is missing or may have expired. "
-               "Refresh accounts or add the account again in Settings -> "
-               "Terrino -> Authentication, then try %1 again.")
+    return QString("Your saved login is missing or may have expired. "
+                   "Refresh accounts or add the account again in Settings -> "
+                   "Terrino -> Authentication, then try %1 again.")
         .arg(action);
 }
 

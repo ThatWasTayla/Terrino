@@ -450,8 +450,7 @@ void Split::placeInput()
     {
         return;
     }
-    const bool above =
-        getSettings()->layoutChatBoxPlace.getValue() == "above";
+    const bool above = getSettings()->layoutChatBoxPlace.getValue() == "above";
     this->vbox_->removeWidget(this->input_);
     this->vbox_->insertWidget(
         above ? this->vbox_->indexOf(this->view_) : this->vbox_->count(),

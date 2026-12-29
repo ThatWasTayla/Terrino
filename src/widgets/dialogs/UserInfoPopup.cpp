@@ -8657,9 +8657,8 @@ void UserInfoPopup::TimeoutWidget::refreshActionTooltips()
         }
         if (action.target == "unban" && !this->unbanEnabled_)
         {
-            lines.push_back(
-                "Only bans made during this Terrino session can be "
-                "undone here.");
+            lines.push_back("Only bans made during this Terrino session can be "
+                            "undone here.");
         }
         action.widget->setToolTip(lines.join('\n'));
     }

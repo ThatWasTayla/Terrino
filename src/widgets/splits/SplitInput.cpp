@@ -1713,13 +1713,14 @@ void SplitInput::handleUrlPaste(const QString &url, QTextCursor cursor)
         msgBox.setWindowTitle("Terrino");
         msgBox.setText("URL Shortener");
         msgBox.setInformativeText(
-            QString("You are about to shorten this URL using a 3rd party service "
-                    "not in control of the Terrino team.\n"
-                    "URL: %1\n"
-                    "The service may collect and store the URLs you submit. "
-                    "Are you okay with this?")
+            QString(
+                "You are about to shorten this URL using a 3rd party service "
+                "not in control of the Terrino team.\n"
+                "URL: %1\n"
+                "The service may collect and store the URLs you submit. "
+                "Are you okay with this?")
                 .arg(url.left(80) + (url.length() > 80 ? "..." : "")));
-        
+
         auto *cancel = msgBox.addButton(QMessageBox::Cancel);
         auto *yes = msgBox.addButton(QMessageBox::Yes);
         auto *yesDontAskAgain =

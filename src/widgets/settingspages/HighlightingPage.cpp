@@ -2573,9 +2573,9 @@ HighlightingPage::HighlightingPage()
                 this->managedConnections_);
         }
 
-        layout.append(createCheckBox(
-            "Play highlight sound even when Terrino is focused",
-            getSettings()->highlightAlwaysPlaySound));
+        layout.append(
+            createCheckBox("Play highlight sound even when Terrino is focused",
+                           getSettings()->highlightAlwaysPlaySound));
         layout.append(createCheckBox(
             "Flash taskbar only stops highlighting when Terrino is focused",
             getSettings()->longAlerts));

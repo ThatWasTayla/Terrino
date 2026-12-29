@@ -77,8 +77,7 @@ bool hasAvatarForChannel(const QString &channelName)
 bool isRunningFromBuildTree()
 {
     const QFileInfo appFile(QCoreApplication::applicationFilePath());
-    if (appFile.fileName().compare(u"Terrino.exe"_s,
-                                   Qt::CaseInsensitive) != 0)
+    if (appFile.fileName().compare(u"Terrino.exe"_s, Qt::CaseInsensitive) != 0)
     {
         return false;
     }

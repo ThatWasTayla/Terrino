@@ -185,9 +185,8 @@ QString velopackChannelFor(const QString &logicalChannel)
 
 QString velopackPackageIdFor(const QString &logicalChannel)
 {
-    return logicalChannel == "internal"
-               ? "ThatWasTayla.TerrinoUpdaterTest"
-               : "ThatWasTayla.Terrino";
+    return logicalChannel == "internal" ? "ThatWasTayla.TerrinoUpdaterTest"
+                                        : "ThatWasTayla.Terrino";
 }
 
 #ifdef MOLTORINO_VELOPACK_ENABLED
@@ -1237,10 +1236,9 @@ void MoltorinoUpdater::showFullChangelog()
     const auto build = this->targetBuild().isEmpty()
                            ? Version::instance().internalVersion()
                            : this->targetBuild();
-    QMessageBox::information(
-        QApplication::activeWindow(), "Terrino Changelog",
-        QString("No changelog is available for %1.")
-            .arg(build.toHtmlEscaped()));
+    QMessageBox::information(QApplication::activeWindow(), "Terrino Changelog",
+                             QString("No changelog is available for %1.")
+                                 .arg(build.toHtmlEscaped()));
 }
 
 void MoltorinoUpdater::setStatus(MoltorinoUpdateStatus status,
@@ -1288,9 +1286,10 @@ QString MoltorinoUpdater::statusText() const
                 .arg(this->isRollback() ? "rollback" : "update")
                 .arg(this->progress_);
         case MoltorinoUpdateStatus::Ready:
-            return this->isRollback()
-                       ? "The rollback is downloaded and will install when Terrino closes."
-                       : "The update is downloaded and will install when Terrino closes.";
+            return this->isRollback() ? "The rollback is downloaded and will "
+                                        "install when Terrino closes."
+                                      : "The update is downloaded and will "
+                                        "install when Terrino closes.";
         case MoltorinoUpdateStatus::Applying:
             return this->isRollback()
                        ? "Terrino will finish rolling back after it closes."

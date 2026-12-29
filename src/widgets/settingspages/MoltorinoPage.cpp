@@ -1393,15 +1393,13 @@ MoltorinoPage::MoltorinoPage()
     view->addDescription(
         "Choose how polls, predictions, and their banners behave.");
 
-    SettingWidget::checkbox("Show predictions",
-                            s.enablePredictions)
+    SettingWidget::checkbox("Show predictions", s.enablePredictions)
         ->setTooltip(
             "Show prediction banners and open prediction menus from Terrino.")
         ->addTo(*view);
 
     SettingWidget::checkbox("Show polls", s.enablePolls)
-        ->setTooltip(
-            "Show poll banners and open poll menus from Terrino.")
+        ->setTooltip("Show poll banners and open poll menus from Terrino.")
         ->addTo(*view);
 
     addBannerScaleDropdown(
@@ -2272,9 +2270,8 @@ MoltorinoPage::MoltorinoPage()
 
     SettingWidget::checkbox("Run in the background",
                             s.chatAutomationsRunInBackground)
-        ->setTooltip(
-            "Keep rules active while Terrino is minimized or another "
-            "app is focused.")
+        ->setTooltip("Keep rules active while Terrino is minimized or another "
+                     "app is focused.")
         ->addTo(*view);
 
     SettingWidget::intInput("Maximum actions per 30 seconds",

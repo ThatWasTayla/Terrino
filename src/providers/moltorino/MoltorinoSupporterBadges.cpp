@@ -1189,8 +1189,8 @@ void MoltorinoSupporterBadges::refreshInternal(
             }
         })
         .onError([this](const NetworkResult &result) {
-            qCWarning(chatterinoApp) << "[Terrino] Failed to load badge V2:"
-                                     << result.formatError();
+            qCWarning(chatterinoApp)
+                << "[Terrino] Failed to load badge V2:" << result.formatError();
             if (!this->usingV2_)
             {
                 this->requestLegacyFallback();
@@ -1471,10 +1471,10 @@ bool MoltorinoSupporterBadges::applyPayload(const QByteArray &payload,
         this->saveLocalVanityLayouts();
     }
 
-    qCDebug(chatterinoApp) << "[Terrino] Loaded supporter badges:"
-                           << userCount << "users across"
-                           << parsed.categoryCount << "categories from"
-                           << parsed.assignmentCount << "assignments in"
+    qCDebug(chatterinoApp) << "[Terrino] Loaded supporter badges:" << userCount
+                           << "users across" << parsed.categoryCount
+                           << "categories from" << parsed.assignmentCount
+                           << "assignments in"
                            << (fromCache ? "cache" : "network") << "version"
                            << this->version_ << "with" << layoutCount
                            << "vanity layouts";

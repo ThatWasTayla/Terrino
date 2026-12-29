@@ -696,11 +696,10 @@ bool isWarningAcknowledgeNotice(const QString &text)
 
 QString chatWarningAuthFallbackText(const QString &channelName)
 {
-    return QString(
-               "You have an active warning in this channel. "
-               "Authenticate in Settings -> Terrino -> Authentication to "
-               "view and acknowledge it in Terrino, or open "
-               "https://www.twitch.tv/%1 in your browser.")
+    return QString("You have an active warning in this channel. "
+                   "Authenticate in Settings -> Terrino -> Authentication to "
+                   "view and acknowledge it in Terrino, or open "
+                   "https://www.twitch.tv/%1 in your browser.")
         .arg(channelName);
 }
 

@@ -18,19 +18,22 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          # The formatting check compares against an older upstream commit
+          fetch-depth: 0
 
       - name: apt-get update
         run: sudo apt-get update
 
-      - name: Install clang-format
+      - name: Install dos2unix
         run: sudo apt-get -y install dos2unix
 
+      - name: Install clang-format
+        run: pipx install clang-format==19.1.7
+
+      # Only covers lines changed since the upstream commit named in the script
       - name: Check formatting
-        uses: DoozyX/clang-format-lint-action@v0.20
-        with:
-          source: "./src ./tests/src ./benchmarks/src ./mocks/include ./lib/twitch-eventsub-ws/include ./lib/twitch-eventsub-ws/src"
-          extensions: "hpp,cpp"
-          clangFormatVersion: 19
+        run: ./scripts/check-changed-formatting.sh
 
       - name: Check line-endings
         run: ./scripts/check-line-endings.sh

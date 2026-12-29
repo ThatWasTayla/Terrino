@@ -261,7 +261,8 @@ private:
                 {
                     self->fail(
                         u"Google did not return an offline refresh token. "
-                        u"Remove this app (it may be listed as Moltorino) from your "
+                        u"Remove this app (it may be listed as Moltorino) from "
+                        u"your "
                         u"Google account access "
                         u"and try connecting again."_s);
                     return;

@@ -9,6 +9,7 @@ tests/snapshots/**/*.json
 # Ignore submodule files
 lib/*/
 !lib/twitch-eventsub-ws
+lib/twitch-eventsub-ws/lib/*/
 conan-pkgs/*/
 cmake/sanitizers-cmake/
 tools/crash-handler

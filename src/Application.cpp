@@ -41,6 +41,8 @@
 #ifdef CHATTERINO_HAVE_PLUGINS
 #    include "controllers/plugins/PluginController.hpp"
 #endif
+#include "common/network/NetworkRequest.hpp"
+#include "common/network/NetworkResult.hpp"
 #include "controllers/emotes/EmoteController.hpp"
 #include "controllers/sound/MiniaudioBackend.hpp"
 #include "controllers/sound/NullBackend.hpp"
@@ -52,9 +54,14 @@
 #include "providers/bttv/BttvLiveUpdates.hpp"
 #include "providers/chatterino/ChatterinoBadges.hpp"
 #include "providers/ffz/FfzBadges.hpp"
-#include "providers/seventv/SeventvBadges.hpp"
 #include "providers/homies/HomiesBadges.hpp"
+#include "providers/moltorino/MoltorinoAuth.hpp"
+#include "providers/moltorino/MoltorinoDailyMessage.hpp"
+#include "providers/moltorino/MoltorinoPresence.hpp"
+#include "providers/moltorino/MoltorinoSupporterBadges.hpp"
+#include "providers/moltorino/MoltorinoUpdater.hpp"
 #include "providers/repetitions/RepeatedMessageDetector.hpp"
+#include "providers/seventv/SeventvBadges.hpp"
 #include "providers/seventv/SeventvEventAPI.hpp"
 #include "providers/seventv/SeventvPaints.hpp"
 #include "providers/seventv/SeventvPersonalEmotes.hpp"
@@ -67,11 +74,6 @@
 #include "singletons/CrashHandler.hpp"
 #include "singletons/Fonts.hpp"
 #include "singletons/helper/LoggingChannel.hpp"
-#include "providers/moltorino/MoltorinoAuth.hpp"
-#include "providers/moltorino/MoltorinoDailyMessage.hpp"
-#include "providers/moltorino/MoltorinoPresence.hpp"
-#include "providers/moltorino/MoltorinoSupporterBadges.hpp"
-#include "providers/moltorino/MoltorinoUpdater.hpp"
 #include "singletons/Logging.hpp"
 #include "singletons/Paths.hpp"
 #include "singletons/Settings.hpp"
@@ -87,9 +89,6 @@
 #include "widgets/Notebook.hpp"
 #include "widgets/splits/Split.hpp"
 #include "widgets/Window.hpp"
-
-#include "common/network/NetworkRequest.hpp"
-#include "common/network/NetworkResult.hpp"
 
 #include <miniaudio.h>
 #include <QApplication>
