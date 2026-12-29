@@ -7,13 +7,12 @@
 #include "messages/Image.hpp"
 #include "providers/badgehq/BadgeHQBadges.hpp"
 #include "providers/bluzyrino/BluzyrinoBadges.hpp"
-#include "providers/jilchat/JilChatBadges.hpp"
-#include "providers/wydios/WydiosBadges.hpp"
 #include "providers/bttv/BttvBadges.hpp"
 #include "providers/chatterino/ChatterinoBadges.hpp"
 #include "providers/ffz/FfzBadges.hpp"
 #include "providers/ffzap/FfzApBadges.hpp"
 #include "providers/homies/HomiesBadges.hpp"
+#include "providers/jilchat/JilChatBadges.hpp"
 #include "providers/moltorino/MoltorinoAuth.hpp"
 #include "providers/seventv/SeventvBadges.hpp"
 #include "providers/seventv/SeventvPaints.hpp"
@@ -22,12 +21,14 @@
 #include "providers/twitch/TwitchBadge.hpp"
 #include "providers/twitch/TwitchBadges.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
+#include "providers/wydios/WydiosBadges.hpp"
 #include "singletons/Fonts.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/Theme.hpp"
 #include "singletons/WindowManager.hpp"
 #include "widgets/buttons/Button.hpp"
 #include "widgets/buttons/SvgButton.hpp"
+#include "widgets/dialogs/SeventvEmoteBrowser.hpp"
 #include "widgets/helper/Line.hpp"
 
 #include <QAbstractButton>
@@ -78,8 +79,8 @@
 #include <cmath>
 #include <functional>
 #include <limits>
-#include <utility>
 #include <unordered_set>
+#include <utility>
 
 namespace chatterino {
 
@@ -2073,6 +2074,25 @@ void VanityDialog::buildUi()
     this->tabs_->setTabToolTip(4, QStringLiteral("7TV paint"));
     this->tabs_->setTabToolTip(5, QStringLiteral("Moltorino badge"));
     this->tabs_->setTabToolTip(6, QStringLiteral("Badge order and visibility"));
+    // Trending, top and new 7TV emotes to add to your channel
+    this->emoteBrowserPage_ = new SeventvEmoteBrowser(this->tabs_);
+    this->emoteBrowserPage_->setObjectName(QStringLiteral("VanityTabPage"));
+    this->emoteBrowserPage_->token = [this] {
+        return this->sevenTVToken_.isEmpty()
+                   ? this->storedSevenTVTokenForCurrentAccount()
+                   : this->sevenTVToken_;
+    };
+    this->emoteBrowserPage_->sendToChat = [this](const QString &message) {
+        if (!this->channel_)
+        {
+            return false;
+        }
+        this->channel_->sendMessage(message);
+        return true;
+    };
+    this->tabs_->addTab(this->emoteBrowserPage_, QStringLiteral("7TV Emotes"));
+    this->tabs_->setTabToolTip(
+        7, QStringLiteral("Find trending, popular and new 7TV emotes"));
     this->mainLayout_->addWidget(this->tabs_, 1);
     QObject::connect(this->tabs_, &QTabWidget::currentChanged, this,
                      [this](int) {

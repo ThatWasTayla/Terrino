@@ -45,6 +45,7 @@ std::vector<TwitchBadge> withSelectedTwitchVanityBadge(
 }
 
 class Button;
+class SeventvEmoteBrowser;
 class SvgButton;
 class TwitchChannel;
 class VanityChoiceGrid;
@@ -193,6 +194,7 @@ private:
     QWidget *sevenTVBadgePage_{};
     QWidget *moltorinoBadgePage_{};
     QWidget *layoutPage_{};
+    SeventvEmoteBrowser *emoteBrowserPage_{};
     QButtonGroup *colorButtons_{};
     QGridLayout *colorSwatchLayout_{};
     VanityColorPicker *colorPicker_{};

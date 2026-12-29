@@ -17,6 +17,7 @@
 #include "messages/Message.hpp"
 #include "providers/kick/KickAccount.hpp"
 #include "providers/kick/KickChannel.hpp"
+#include "providers/seventv/SeventvMyEmotes.hpp"
 #include "providers/tiktok/TikTokChannel.hpp"
 #include "providers/twitch/ActivityChannel.hpp"
 #include "providers/twitch/ChannelManagement.hpp"
@@ -196,6 +197,8 @@ Split::Split(QWidget *parent)
 {
     this->setMouseTracking(true);
     this->view_->setPausable(true);
+    // So emote menus know which emotes are already in your 7TV set
+    SeventvMyEmotes::instance().refresh();
 
     this->vbox_->setSpacing(0);
     this->themeChangedEvent();

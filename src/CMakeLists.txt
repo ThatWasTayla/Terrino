@@ -604,6 +604,8 @@ set(SOURCE_FILES
         providers/seventv/SeventvCosmetics.hpp
         providers/seventv/SeventvEmotes.cpp
         providers/seventv/SeventvEmotes.hpp
+        providers/seventv/SeventvMyEmotes.cpp
+        providers/seventv/SeventvMyEmotes.hpp
         providers/seventv/SeventvEventAPI.cpp
         providers/seventv/SeventvEventAPI.hpp
         providers/seventv/SeventvPaints.cpp
@@ -950,6 +952,8 @@ set(SOURCE_FILES
         widgets/buttons/TitlebarButtons.cpp
         widgets/buttons/TitlebarButtons.hpp
 
+        widgets/dialogs/SeventvEmoteBrowser.cpp
+        widgets/dialogs/SeventvEmoteBrowser.hpp
         widgets/dialogs/ToolPopups.cpp
         widgets/dialogs/ToolPopups.hpp
         widgets/dialogs/BadgePickerDialog.cpp
