@@ -362,7 +362,7 @@ std::optional<ImportedWordListFile> openWordListFile(QWidget *parent,
     if (!file.open(QIODevice::ReadOnly))
     {
         QMessageBox::warning(parent, "Could not import list",
-                             "Moltorino could not open the selected file.");
+                             "Terrino could not open the selected file.");
         return std::nullopt;
     }
     if (file.size() > 4 * 1024 * 1024)
@@ -841,7 +841,7 @@ public:
             {
                 QMessageBox::warning(
                     this, "Could not load Chatty highlights",
-                    "Moltorino could not open the selected file.");
+                    "Terrino could not open the selected file.");
                 return;
             }
             if (file.size() > 4 * 1024 * 1024)
@@ -1937,7 +1937,7 @@ public:
         auto *layout = new QVBoxLayout(this);
 
         auto *form = new QFormLayout();
-        this->sender_ = new QLineEdit("moltobenne_", this);
+        this->sender_ = new QLineEdit("terrino_fan", this);
         this->channel_ = new QLineEdit(this);
         this->channel_->setPlaceholderText("Optional channel name");
         this->platform_ = new QComboBox(this);
@@ -2574,10 +2574,10 @@ HighlightingPage::HighlightingPage()
         }
 
         layout.append(createCheckBox(
-            "Play highlight sound even when Chatterino is focused",
+            "Play highlight sound even when Terrino is focused",
             getSettings()->highlightAlwaysPlaySound));
         layout.append(createCheckBox(
-            "Flash taskbar only stops highlighting when Chatterino is focused",
+            "Flash taskbar only stops highlighting when Terrino is focused",
             getSettings()->longAlerts));
     }
 
@@ -3019,7 +3019,7 @@ void HighlightingPage::exportSelectedWordList()
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
     {
         QMessageBox::warning(this, "Could not export list",
-                             "Moltorino could not write the selected file.");
+                             "Terrino could not write the selected file.");
         return;
     }
     QStringList lines;

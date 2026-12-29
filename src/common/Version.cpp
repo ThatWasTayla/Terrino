@@ -17,14 +17,14 @@ using namespace Qt::Literals::StringLiterals;
 
 Version::Version()
     : version_(QStringLiteral(MOLTORINO_VERSION))
-    , internalVersion_("M" + this->version_)
+    , internalVersion_("T" + this->version_)
     , commitHash_(QStringLiteral(CHATTERINO_GIT_HASH))
     , fullCommit_(QStringLiteral(CHATTERINO_GIT_COMMIT))
     , isModified_(CHATTERINO_GIT_MODIFIED == 1)
     , dateOfBuild_(QStringLiteral(CHATTERINO_CMAKE_GEN_DATE))
     , isNightly_(CHATTERINO_NIGHTLY_BUILD == 1)
 {
-    this->fullVersion_ = "Moltorino ";
+    this->fullVersion_ = "Terrino ";
     if (this->isNightly())
     {
         this->fullVersion_ += "Nightly ";
@@ -165,7 +165,7 @@ void Version::generateBuildString()
 
     s +=
         QString(
-            R"( (commit <a href="https://github.com/EEVA-inc/chatterino7/commit/%1">%1</a>)")
+            R"( (commit <a href="https://github.com/ThatWasTayla/Terrino/commit/%1">%1</a>)")
             .arg(this->commitHash());
     if (this->isModified())
     {

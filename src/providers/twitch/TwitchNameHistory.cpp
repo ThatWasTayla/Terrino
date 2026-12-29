@@ -525,7 +525,7 @@ void fetchTwitchNameHistoryByUserId(
         .maximumRedirectsAllowed(3)
         .followRedirects(true)
         .header("Accept", "application/json")
-        .header("User-Agent", "Moltorino")
+        .header("User-Agent", "Terrino")
         .onSuccess([trimmedUserId, requestedLogin,
                     successCallback = std::move(successCallback),
                     failureCallback](const NetworkResult &result) mutable {

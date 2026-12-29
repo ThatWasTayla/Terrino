@@ -141,7 +141,7 @@ std::optional<QString> validatedMigrationReadyFilePath(const QString &path)
 Args::Args(const QApplication &app, const Paths &paths)
 {
     QCommandLineParser parser;
-    parser.setApplicationDescription("Chatterino 2 Client for Twitch Chat");
+    parser.setApplicationDescription("Terrino chat client");
     parser.addHelpOption();
 
     auto crashRecoveryOption = hiddenOption("crash-recovery");
@@ -161,14 +161,14 @@ Args::Args(const QApplication &app, const Paths &paths)
                                      "allowing you to see debug output.");
 
     QCommandLineOption safeModeOption(
-        "safe-mode", "Starts Chatterino without loading Plugins and always "
+        "safe-mode", "Starts Terrino without loading Plugins and always "
                      "show the settings button.");
 
     QCommandLineOption loginOption(
         "login",
-        "Starts Chatterino logged in as the account matching the supplied "
+        "Starts Terrino logged in as the account matching the supplied "
         "username. If the supplied username does not match any account, "
-        "Chatterino starts logged in as anonymous.",
+        "Terrino starts logged in as anonymous.",
         "username");
 
     auto channelLayout = QCommandLineOption(

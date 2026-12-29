@@ -319,10 +319,12 @@ const std::vector<ThemeDescriptor> Theme::builtInThemes{
         .path = ":/themes/Black.json",
         .name = "Black",
     },
+    // The key and path are saved in settings that Moltorino also reads, so
+    // only the name and colours are Terrino's.
     {
         .key = "Moltorino Midnight",
         .path = "builtin:moltorino-midnight",
-        .name = "Moltorino",
+        .name = "Terrino",
     },
     {
         .key = "Sakura Dream",

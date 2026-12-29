@@ -45,7 +45,9 @@ Q_LOGGING_CATEGORY(moltorinoUpdater, "chatterino.moltorino.updater")
 
 namespace {
 
-constexpr auto UPDATE_API_BASE = "https://api.moltorino.com";
+// Terrino has no update server. Moltorino's would replace Terrino with
+// Moltorino, so the updater stays off while this is empty.
+constexpr auto UPDATE_API_BASE = "";
 constexpr int STARTUP_CHECK_DELAY_MS = 8000;
 constexpr int POLL_INTERVAL_MS = 4 * 60 * 60 * 1000;
 constexpr int RETRY_INTERVAL_MS = 15 * 60 * 1000;
@@ -184,8 +186,8 @@ QString velopackChannelFor(const QString &logicalChannel)
 QString velopackPackageIdFor(const QString &logicalChannel)
 {
     return logicalChannel == "internal"
-               ? "MoltoBenne.Moltorino7UpdaterTest"
-               : "MoltoBenne.Moltorino7";
+               ? "ThatWasTayla.TerrinoUpdaterTest"
+               : "ThatWasTayla.Terrino";
 }
 
 #ifdef MOLTORINO_VELOPACK_ENABLED
@@ -235,7 +237,8 @@ void MoltorinoUpdater::init(bool automaticUpdatesEnabled)
         return;
     }
     this->initialized_ = true;
-    this->automaticUpdatesEnabled_ = automaticUpdatesEnabled;
+    this->automaticUpdatesEnabled_ =
+        automaticUpdatesEnabled && *UPDATE_API_BASE != '\0';
 #if defined(Q_OS_LINUX) && !defined(Q_PROCESSOR_X86_64)
     this->automaticUpdatesEnabled_ = false;
 #endif
@@ -507,7 +510,7 @@ void MoltorinoUpdater::fetchMetadata(bool userInitiated, int generation)
             {
                 this->finishError(
                     generation,
-                    "This update needs a newer version of Moltorino's updater.",
+                    "This update needs a newer version of Terrino's updater.",
                     userInitiated);
                 return;
             }
@@ -903,7 +906,7 @@ bool MoltorinoUpdater::restartApplication(
     if (program.isEmpty())
     {
         this->setStatus(MoltorinoUpdateStatus::Error,
-                        "Moltorino could not resolve its executable path.");
+                        "Terrino could not resolve its executable path.");
         this->showUpdateDialog();
         return false;
     }
@@ -966,7 +969,7 @@ void MoltorinoUpdater::prepareForApplicationQuit()
     if (program.isEmpty() || !replacement.startDetached())
     {
         qCWarning(moltorinoUpdater)
-            << "Could not launch the replacement Moltorino process.";
+            << "Could not launch the replacement Terrino process.";
     }
 }
 
@@ -1104,7 +1107,7 @@ void MoltorinoUpdater::cleanupLegacyUpdaterArtifacts() const
         QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     if (!tempRoot.isEmpty())
     {
-        directories.append(QDir(tempRoot).filePath("Moltorino/Updates"));
+        directories.append(QDir(tempRoot).filePath("Terrino/Updates"));
     }
 
     for (const auto &directoryPath : directories)
@@ -1235,7 +1238,7 @@ void MoltorinoUpdater::showFullChangelog()
                            ? Version::instance().internalVersion()
                            : this->targetBuild();
     QMessageBox::information(
-        QApplication::activeWindow(), "Moltorino Changelog",
+        QApplication::activeWindow(), "Terrino Changelog",
         QString("No changelog is available for %1.")
             .arg(build.toHtmlEscaped()));
 }
@@ -1277,23 +1280,23 @@ QString MoltorinoUpdater::statusText() const
         case MoltorinoUpdateStatus::Disabled:
             return "Automatic updates are unavailable in this build.";
         case MoltorinoUpdateStatus::Idle:
-            return "Moltorino checks for updates quietly in the background.";
+            return "Terrino checks for updates quietly in the background.";
         case MoltorinoUpdateStatus::Checking:
-            return "Checking for a Moltorino update...";
+            return "Checking for a Terrino update...";
         case MoltorinoUpdateStatus::Downloading:
             return QString("Downloading the %1... %2%")
                 .arg(this->isRollback() ? "rollback" : "update")
                 .arg(this->progress_);
         case MoltorinoUpdateStatus::Ready:
             return this->isRollback()
-                       ? "The rollback is downloaded and will install when Moltorino closes."
-                       : "The update is downloaded and will install when Moltorino closes.";
+                       ? "The rollback is downloaded and will install when Terrino closes."
+                       : "The update is downloaded and will install when Terrino closes.";
         case MoltorinoUpdateStatus::Applying:
             return this->isRollback()
-                       ? "Moltorino will finish rolling back after it closes."
-                       : "Moltorino will finish updating after it closes.";
+                       ? "Terrino will finish rolling back after it closes."
+                       : "Terrino will finish updating after it closes.";
         case MoltorinoUpdateStatus::UpToDate:
-            return "Moltorino is up to date.";
+            return "Terrino is up to date.";
         case MoltorinoUpdateStatus::Error:
             return this->errorMessage_.isEmpty()
                        ? "The update could not be prepared."

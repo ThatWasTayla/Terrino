@@ -44,7 +44,7 @@ YouTubeLoginPage::YouTubeLoginPage(QWidget *parent)
 
     this->securityLabel_ = new QLabel(
         "Google login opens in your browser. Your password is never shared "
-        "with Moltorino.",
+        "with Terrino.",
         this);
     this->securityLabel_->setWordWrap(true);
     layout->addWidget(this->securityLabel_);
@@ -71,7 +71,7 @@ YouTubeLoginPage::YouTubeLoginPage(QWidget *parent)
     this->disconnectLabel_ = new QLabel(
         "Review Moltorino's <a href=\"https://moltorino.com/privacy\">"
         "privacy policy</a>. Disconnect anytime in Settings > "
-        "Accounts, or revoke Moltorino from your "
+        "Accounts, or revoke this app (it may be listed as Moltorino) from your "
         "<a href=\"https://myaccount.google.com/connections\">Google "
         "Account</a>.",
         this);

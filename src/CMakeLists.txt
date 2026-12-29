@@ -1212,7 +1212,7 @@ set(SOURCE_FILES
         )
 
 if (APPLE)
-    set(MACOS_BUNDLE_ICON_FILE "${CMAKE_SOURCE_DIR}/resources/moltorino.icns")
+    set(MACOS_BUNDLE_ICON_FILE "${CMAKE_SOURCE_DIR}/resources/terrino.icns")
     list(APPEND SOURCE_FILES "${MACOS_BUNDLE_ICON_FILE}")
     set_source_files_properties(${MACOS_BUNDLE_ICON_FILE} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 
@@ -1474,7 +1474,7 @@ if (BUILD_APP)
     target_link_libraries(${EXECUTABLE_PROJECT} PUBLIC ${LIBRARY_PROJECT})
 
     set_target_directory_hierarchy(${EXECUTABLE_PROJECT})
-    set_target_properties(${EXECUTABLE_PROJECT} PROPERTIES OUTPUT_NAME "Moltorino7")
+    set_target_properties(${EXECUTABLE_PROJECT} PROPERTIES OUTPUT_NAME "Terrino")
 
     set(MOLTORINO_MEDIA_TOOLS_DIR "${CMAKE_BINARY_DIR}/bin/support/media" CACHE PATH
         "Directory containing the bundled ffmpeg, ffprobe and licenses")
@@ -1509,7 +1509,7 @@ if (BUILD_APP)
                     "$<TARGET_FILE_DIR:${EXECUTABLE_PROJECT}>/licenses/WebView2.txt" VERBATIM)
         endif()
     elseif(APPLE)
-        set(media_install_dir bin/Moltorino7.app/Contents/MacOS/support/media)
+        set(media_install_dir bin/Terrino.app/Contents/MacOS/support/media)
     else()
         set(media_install_dir bin/support/media)
     endif()
@@ -1612,12 +1612,12 @@ if (BUILD_APP)
                 )
 
         install(FILES ${CMAKE_SOURCE_DIR}/resources/com.chatterino.chatterino.desktop
-                RENAME com.moltobenne.moltorino.desktop
+                RENAME io.github.thatwastayla.terrino.desktop
                 DESTINATION share/applications
                 )
 
         install(FILES ${CMAKE_SOURCE_DIR}/resources/icon.png
-                RENAME com.moltobenne.moltorino.png
+                RENAME io.github.thatwastayla.terrino.png
                 DESTINATION share/icons/hicolor/256x256/apps
                 )
     endif ()
@@ -1628,12 +1628,12 @@ if (BUILD_APP)
             set(_velopack_license_destination licenses)
             set(_velopack_identity_destination .)
         elseif(APPLE)
-            set(_velopack_runtime_destination bin/Moltorino7.app/Contents/Frameworks)
-            set(_velopack_license_destination bin/Moltorino7.app/Contents/Resources/licenses)
-            set(_velopack_identity_destination bin/Moltorino7.app/Contents/MacOS)
+            set(_velopack_runtime_destination bin/Terrino.app/Contents/Frameworks)
+            set(_velopack_license_destination bin/Terrino.app/Contents/Resources/licenses)
+            set(_velopack_identity_destination bin/Terrino.app/Contents/MacOS)
         else()
             set(_velopack_runtime_destination lib)
-            set(_velopack_license_destination share/licenses/moltorino)
+            set(_velopack_license_destination share/licenses/terrino)
             set(_velopack_identity_destination bin)
         endif()
         if(MOLTORINO_VELOPACK_RUNTIME_OUTPUT)
@@ -1673,18 +1673,18 @@ set_target_properties(${LIBRARY_PROJECT}
 # this is its own project.
 set(VERSION_SOURCE_FILES common/Version.cpp common/Version.hpp)
 add_library(${VERSION_PROJECT} STATIC ${VERSION_SOURCE_FILES})
-set(MOLTORINO_INTERNAL_VERSION "M${PROJECT_VERSION}")
+set(MOLTORINO_INTERNAL_VERSION "T${PROJECT_VERSION}")
 
 set(_moltorino_windows_app_id "")
 if(WIN32)
     if(MOLTORINO_WINDOWS_APP_ID)
         set(_moltorino_windows_app_id "${MOLTORINO_WINDOWS_APP_ID}")
     elseif(NOT TARGET Velopack::Velopack)
-        set(_moltorino_windows_app_id "Moltorino.SourceBuild")
+        set(_moltorino_windows_app_id "ThatWasTayla.Terrino")
     elseif(MOLTORINO_UPDATE_CHANNEL STREQUAL "internal")
-        set(_moltorino_windows_app_id "MoltoBenne.Moltorino7UpdaterTest")
+        set(_moltorino_windows_app_id "ThatWasTayla.TerrinoUpdaterTest")
     else()
-        set(_moltorino_windows_app_id "MoltoBenne.Moltorino7")
+        set(_moltorino_windows_app_id "ThatWasTayla.Terrino")
     endif()
     target_compile_definitions(${VERSION_PROJECT} PRIVATE
         MOLTORINO_WINDOWS_APP_ID="${_moltorino_windows_app_id}")
@@ -1789,8 +1789,8 @@ if (APPLE AND BUILD_APP)
     set_target_properties(${EXECUTABLE_PROJECT} PROPERTIES MACOSX_BUNDLE TRUE)
     set_target_properties(${EXECUTABLE_PROJECT}
         PROPERTIES
-        MACOSX_BUNDLE_BUNDLE_NAME "Moltorino"
-        MACOSX_BUNDLE_GUI_IDENTIFIER "app.moltobenne.moltorino7"
+        MACOSX_BUNDLE_BUNDLE_NAME "Terrino"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.thatwastayla.terrino"
         MACOSX_BUNDLE_LONG_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"

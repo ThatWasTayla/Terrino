@@ -1,11 +1,11 @@
-<img src="resources/icon.png" alt="Moltorino" width="128">
+<img src="resources/icon.png" alt="Terrino" width="128">
 
-Moltorino
+Terrino
 ============
 
-Moltorino is a fork of [Chatterino7](https://github.com/SevenTV/chatterino7), which is based on [Chatterino 2](https://github.com/Chatterino/chatterino2). It supports Twitch, YouTube, Kick and TikTok chat.
+Terrino is a fork of [Moltorino](https://github.com/EEVA-inc/Moltorino) by MoltoBenne, with features ported from [Chillerino](https://github.com/chillychain/Chillerino). Moltorino is a fork of [Chatterino7](https://github.com/SevenTV/chatterino7), which is based on [Chatterino 2](https://github.com/Chatterino/chatterino2). It supports Twitch, YouTube, Kick and TikTok chat.
 
-### Features of Moltorino
+### Features of Terrino
 
 - YouTube and TikTok accounts, live chat and moderation.
 - Poll and prediction menus for voting, betting and moderation.
@@ -14,6 +14,7 @@ Moltorino is a fork of [Chatterino7](https://github.com/SevenTV/chatterino7), wh
 - GIF search and sending from chat.
 - FFZ and BTTV emote modifiers, with controls for individual effects.
 - Message translation and local chat recording.
+- A Twitch clip browser, a followed channels window, and tabs that open when channels go live (from Chillerino).
 
 ### Screenshots from Chatterino7
 
@@ -22,11 +23,11 @@ Moltorino is a fork of [Chatterino7](https://github.com/SevenTV/chatterino7), wh
 
 ### Downloads
 
-**Stable builds** can be downloaded from [moltorino.com](https://moltorino.com), or from the [releases section](https://github.com/EEVA-inc/Moltorino7/releases) once my free CI minutes reset
+The latest Windows build is in the [releases section](https://github.com/ThatWasTayla/Terrino/releases/tag/nightly-build). Terrino does not update itself, so download a new build to update.
 
 ### Issues
 
-If you have issues such as crashes or weird behaviour, report them in [GitHub issues](https://github.com/EEVA-inc/Moltorino7/issues).
+If you have issues such as crashes or weird behaviour, report them in [GitHub issues](https://github.com/ThatWasTayla/Terrino/issues).
 
 ### Discord
 
@@ -34,13 +35,13 @@ You can join the 7TV community using the link here: <https://discord.com/invite/
 
 ### AVIF Support
 
-When building Moltorino, you might not have access to a static build of `libavif`. In that case, you can define `CHATTERINO_NO_AVIF_PLUGIN` in CMake. If you have `qavif.so` from [kimageformats](https://invent.kde.org/frameworks/kimageformats) installed on your system, Chatterino will pick it up and use AVIF images.
+When building Terrino, you might not have access to a static build of `libavif`. In that case, you can define `CHATTERINO_NO_AVIF_PLUGIN` in CMake. If you have `qavif.so` from [kimageformats](https://invent.kde.org/frameworks/kimageformats) installed on your system, Chatterino will pick it up and use AVIF images.
 
 ### Making Always-on-top work on Wayland
 
 Wayland doesn't support always-on-top for native windows, however some Wayland
 compositors do honor it for XWayland windows. The XWayland backend can be used
-by launching Moltorino with `QT_QPA_PLATFORM=xcb Moltorino7`, however it may break other
+by launching Terrino with `QT_QPA_PLATFORM=xcb Terrino`, however it may break other
 things (like fractional scaling).
 
 ## Original Chatterino 2 Readme
@@ -66,14 +67,14 @@ If you still receive an error about `MSVCR120.dll missing`, then you should inst
 To get source code with required submodules run:
 
 ```shell
-git clone --recurse-submodules https://github.com/EEVA-inc/Moltorino7.git
+git clone --recurse-submodules https://github.com/ThatWasTayla/Terrino.git
 ```
 
 or
 
 ```shell
-git clone https://github.com/EEVA-inc/Moltorino7.git
-cd Moltorino7
+git clone https://github.com/ThatWasTayla/Terrino.git
+cd Terrino
 git submodule update --init --recursive
 ```
 

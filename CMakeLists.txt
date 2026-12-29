@@ -103,8 +103,8 @@ endif()
 
 project(chatterino
     VERSION 15.5.1
-    DESCRIPTION "Moltorino chat client"
-    HOMEPAGE_URL "https://moltorino.com/"
+    DESCRIPTION "Terrino chat client"
+    HOMEPAGE_URL "https://github.com/ThatWasTayla/Terrino"
 )
 
 if(APPLE)

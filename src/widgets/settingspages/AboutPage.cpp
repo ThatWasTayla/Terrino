@@ -64,8 +64,10 @@ AboutPage::AboutPage()
 
             QString buildString = version.fullVersion();
             buildString +=
-                " (<a href=\"https://www.twitch.tv/moltobenne_\">MoltoBenne's "
-                "version</a>)";
+                " (based on <a href=\"https://github.com/EEVA-inc/Moltorino\">"
+                "Moltorino</a> by MoltoBenne, with features from <a "
+                "href=\"https://github.com/chillychain/Chillerino\">"
+                "Chillerino</a>)";
             buildString += " built with " % version.buildTags().join(", ");
 
             QString string = buildString % "<br>" % version.runningString();
@@ -336,7 +338,7 @@ void AboutPage::addLicense(QFormLayout *form, const QString &name,
                     BaseWindow::BoundsCheckOnShow,
                 },
                 parent);
-            window->setWindowTitle("Chatterino - License for " + name);
+            window->setWindowTitle("Terrino - License for " + name);
             window->setAttribute(Qt::WA_DeleteOnClose);
             auto *layout = new QVBoxLayout();
             auto *edit = new QTextEdit;

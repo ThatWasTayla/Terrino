@@ -71,7 +71,7 @@ QString guiActivationServerName(const Paths &paths)
 #endif
     const auto hash =
         QCryptographicHash::hash(identity, QCryptographicHash::Sha256);
-    return QStringLiteral("moltorino-gui-activate-%1")
+    return QStringLiteral("terrino-gui-activate-%1")
         .arg(QString::fromLatin1(hash.toHex().left(24)));
 }
 
@@ -132,7 +132,7 @@ std::unique_ptr<QLocalServer> createGuiActivationServer(const Paths &paths)
             if (!server->listen(serverName))
             {
                 qCWarning(chatterinoApp)
-                    << "Failed to listen for Moltorino activation requests:"
+                    << "Failed to listen for Terrino activation requests:"
                     << server->errorString();
                 return nullptr;
             }
@@ -140,7 +140,7 @@ std::unique_ptr<QLocalServer> createGuiActivationServer(const Paths &paths)
         else
         {
             qCDebug(chatterinoApp)
-                << "Moltorino activation server already exists.";
+                << "Terrino activation server already exists.";
             return nullptr;
         }
     }
@@ -164,22 +164,22 @@ void installCustomPalette()
 
     auto dark = QApplication::palette();
 
-    dark.setColor(QPalette::Window, QColor(22, 22, 22));
+    dark.setColor(QPalette::Window, QColor("#0f0b17"));
     dark.setColor(QPalette::WindowText, Qt::white);
     dark.setColor(QPalette::Text, Qt::white);
-    dark.setColor(QPalette::Base, QColor("#333"));
-    dark.setColor(QPalette::AlternateBase, QColor("#444"));
+    dark.setColor(QPalette::Base, QColor("#1b1427"));
+    dark.setColor(QPalette::AlternateBase, QColor("#251b36"));
     dark.setColor(QPalette::ToolTipBase, Qt::white);
     dark.setColor(QPalette::ToolTipText, Qt::black);
-    dark.setColor(QPalette::Dark, QColor(35, 35, 35));
-    dark.setColor(QPalette::Shadow, QColor(20, 20, 20));
-    dark.setColor(QPalette::Button, QColor(70, 70, 70));
+    dark.setColor(QPalette::Dark, QColor("#181122"));
+    dark.setColor(QPalette::Shadow, QColor("#0a0710"));
+    dark.setColor(QPalette::Button, QColor("#271c39"));
     dark.setColor(QPalette::ButtonText, Qt::white);
     dark.setColor(QPalette::BrightText, Qt::red);
-    dark.setColor(QPalette::Link, QColor(42, 130, 218));
-    dark.setColor(QPalette::Highlight, QColor(42, 130, 218));
+    dark.setColor(QPalette::Link, QColor("#a366ff"));
+    dark.setColor(QPalette::Highlight, QColor("#7c3aed"));
     dark.setColor(QPalette::HighlightedText, Qt::white);
-    dark.setColor(QPalette::PlaceholderText, QColor(127, 127, 127));
+    dark.setColor(QPalette::PlaceholderText, QColor("#8a80a0"));
 
     dark.setColor(QPalette::Disabled, QPalette::Highlight, QColor(80, 80, 80));
     dark.setColor(QPalette::Disabled, QPalette::HighlightedText,

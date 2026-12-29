@@ -329,7 +329,7 @@ void MoltorinoPresence::connectBadgeSocket()
     if (!this->badgeSocketPool_)
     {
         this->badgeSocketPool_ =
-            std::make_unique<WebSocketPool>(QStringLiteral("Moltorino badges"));
+            std::make_unique<WebSocketPool>(QStringLiteral("Terrino badges"));
     }
 
     this->badgeSocketReconnectTimer_.stop();

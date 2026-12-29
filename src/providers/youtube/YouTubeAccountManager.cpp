@@ -840,7 +840,8 @@ void YouTubeAccountManager::beginCredentialCleanup(const QString &channelID,
                 channelID,
                 QStringLiteral(
                     "The saved token is missing, so Google revocation could "
-                    "not be verified. Remove Moltorino from Google Account "
+                    "not be verified. Remove this app (it may be listed as "
+                    "Moltorino) from Google Account "
                     "connections manually."));
         });
 }
@@ -980,7 +981,7 @@ void YouTubeAccountManager::revokeRemovedToken(const QString &channelID,
             QStringLiteral(
                 "Google did not confirm token revocation: %1. The token "
                 "remains saved locally and "
-                "Moltorino will retry next startup.")
+                "Terrino will retry next startup.")
                 .arg(result.error().message));
     });
 }

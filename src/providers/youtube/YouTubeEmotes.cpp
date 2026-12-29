@@ -53,7 +53,7 @@ constexpr auto FAILURE_CACHE_TTL = std::chrono::minutes(2);
 constexpr auto YOUTUBE_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 "
-    "Safari/537.36 Moltorino/7.5";
+    "Safari/537.36 Terrino/7.5";
 
 struct GlobalEmote {
     QStringView shortcut;

@@ -43,7 +43,7 @@ constexpr std::chrono::milliseconds MIN_RATE_LIMIT_DELAY{30'000};
 constexpr auto YOUTUBE_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 "
-    "Safari/537.36 Moltorino/7.5";
+    "Safari/537.36 Terrino/7.5";
 
 QString responseError(const QByteArray &body, const QString &fallback)
 {

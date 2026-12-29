@@ -1189,7 +1189,7 @@ void MoltorinoSupporterBadges::refreshInternal(
             }
         })
         .onError([this](const NetworkResult &result) {
-            qCWarning(chatterinoApp) << "[Moltorino] Failed to load badge V2:"
+            qCWarning(chatterinoApp) << "[Terrino] Failed to load badge V2:"
                                      << result.formatError();
             if (!this->usingV2_)
             {
@@ -1226,7 +1226,7 @@ void MoltorinoSupporterBadges::requestLegacyFallback()
         })
         .onError([](const NetworkResult &result) {
             qCWarning(chatterinoApp)
-                << "[Moltorino] Badge V1 fallback also failed:"
+                << "[Terrino] Badge V1 fallback also failed:"
                 << result.formatError();
         })
         .finally([this] {
@@ -1381,7 +1381,7 @@ bool MoltorinoSupporterBadges::applyPayload(const QByteArray &payload,
         if (!fromCache)
         {
             qCWarning(chatterinoApp)
-                << "[Moltorino] Ignoring malformed supporter badge payload.";
+                << "[Terrino] Ignoring malformed supporter badge payload.";
         }
         return false;
     }
@@ -1396,7 +1396,7 @@ bool MoltorinoSupporterBadges::applyPayload(const QByteArray &payload,
         if (!fromCache)
         {
             qCWarning(chatterinoApp)
-                << "[Moltorino] Badge generation changed while waiting for"
+                << "[Terrino] Badge generation changed while waiting for"
                 << expectedGeneration << "and returned" << parsed.generation;
         }
         return false;
@@ -1411,7 +1411,7 @@ bool MoltorinoSupporterBadges::applyPayload(const QByteArray &payload,
         if (!fromCache)
         {
             qCWarning(chatterinoApp)
-                << "[Moltorino] Ignoring stale badge payload version"
+                << "[Terrino] Ignoring stale badge payload version"
                 << parsed.version << "while waiting for" << *minimumVersion;
         }
         return false;
@@ -1471,7 +1471,7 @@ bool MoltorinoSupporterBadges::applyPayload(const QByteArray &payload,
         this->saveLocalVanityLayouts();
     }
 
-    qCDebug(chatterinoApp) << "[Moltorino] Loaded supporter badges:"
+    qCDebug(chatterinoApp) << "[Terrino] Loaded supporter badges:"
                            << userCount << "users across"
                            << parsed.categoryCount << "categories from"
                            << parsed.assignmentCount << "assignments in"

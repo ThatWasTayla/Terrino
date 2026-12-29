@@ -698,8 +698,8 @@ QString chatWarningAuthFallbackText(const QString &channelName)
 {
     return QString(
                "You have an active warning in this channel. "
-               "Authenticate in Settings -> Moltorino -> Authentication to "
-               "view and acknowledge it in Moltorino, or open "
+               "Authenticate in Settings -> Terrino -> Authentication to "
+               "view and acknowledge it in Terrino, or open "
                "https://www.twitch.tv/%1 in your browser.")
         .arg(channelName);
 }
@@ -708,7 +708,7 @@ QString chatWarningMissingDetailsText(const QString &channelName)
 {
     return QString(
                "Your message was blocked because of an active warning, but "
-               "Moltorino could not load the warning details yet. Try again in "
+               "Terrino could not load the warning details yet. Try again in "
                "a moment, or open https://www.twitch.tv/%1 in your browser to "
                "acknowledge it.")
         .arg(channelName);
@@ -732,7 +732,7 @@ MessagePtr makeChatWarningMessage(const TwitchChannel &channel,
 {
     const auto reason = sanitizeChatWarningReason(warning.reason);
     const auto text =
-        QStringLiteral("Moltorino: You received a warning: \"%1\" Acknowledge")
+        QStringLiteral("Terrino: You received a warning: \"%1\" Acknowledge")
             .arg(reason);
     const auto timestamp =
         warning.createdAt.isValid()
@@ -743,9 +743,9 @@ MessagePtr makeChatWarningMessage(const TwitchChannel &channel,
     builder.message().id = chatWarningMessageId(warning);
     builder.message().channelName = channel.getName();
     builder.message().loginName = QStringLiteral("moltorino");
-    builder.message().displayName = QStringLiteral("Moltorino");
-    builder.message().localizedName = QStringLiteral("Moltorino");
-    builder.message().usernameColor = QColor("#FFA500");
+    builder.message().displayName = QStringLiteral("Terrino");
+    builder.message().localizedName = QStringLiteral("Terrino");
+    builder.message().usernameColor = QColor("#a366ff");
     builder.message().serverReceivedTime =
         warning.createdAt.isValid() ? warning.createdAt
                                     : QDateTime::currentDateTimeUtc();
@@ -757,8 +757,8 @@ MessagePtr makeChatWarningMessage(const TwitchChannel &channel,
     builder.message().flags.set(MessageFlag::DoNotTriggerNotification);
 
     builder.emplace<TimestampElement>(timestamp);
-    builder.emplace<TextElement>("Moltorino:", MessageElementFlag::Text,
-                                 MessageColor(QColor("#FFA500")),
+    builder.emplace<TextElement>("Terrino:", MessageElementFlag::Text,
+                                 MessageColor(QColor("#a366ff")),
                                  FontStyle::ChatMediumBold);
     builder.emplace<TextElement>("You received a warning:",
                                  MessageElementFlag::Text,
@@ -6267,7 +6267,7 @@ void TwitchChannel::refreshChannelPoints()
         clearUnavailablePoints();
         qCDebug(chatterinoTwitch)
             << "[Points] Skipping points fetch for" << this->getName()
-            << "because no matching Moltorino auth token is set";
+            << "because no matching Terrino auth token is set";
         return;
     }
 
