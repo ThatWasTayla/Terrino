@@ -2295,6 +2295,8 @@ void SplitHeader::updateChannelText()
     else if (auto *kickChannel =
                  dynamic_cast<KickChannel *>(selectedChannel.get()))
     {
+        // Signed out, Kick's official API gives no viewers or thumbnail
+        kickChannel->refreshPublicStreamData();
         const auto &stream = kickChannel->streamData();
         auto twitch = toTwitchStreamStatus(stream);
         if (stream.isLive)

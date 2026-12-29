@@ -18,11 +18,13 @@
 #include "singletons/WindowManager.hpp"
 
 #include <pajlada/signals/scoped-connection.hpp>
+#include <QRegularExpression>
 #include <QTimer>
 #include <QUrlQuery>
 #include <QUuid>
 
 #include <algorithm>
+#include <cmath>
 #include <unordered_set>
 #include <utility>
 
@@ -490,6 +492,7 @@ bool YouTubeChannel::prepareBannerEvent(YouTubeMessage &source)
 
         case YouTubeMessageKind::Pinned:
             this->pinnedBannerIDs_.insert(source.id);
+            this->showPinBanner(source);
             return settings->youtubeShowPinnedMessages.getValue();
 
         case YouTubeMessageKind::Poll:
@@ -501,12 +504,15 @@ bool YouTubeChannel::prepareBannerEvent(YouTubeMessage &source)
                 .id = source.id,
                 .poll = *source.poll,
             };
+            this->showPollBanner(source.id, *source.poll, false);
             return settings->youtubeShowPolls.getValue();
 
         case YouTubeMessageKind::PollUpdate:
             if (this->activePoll_ && source.poll)
             {
                 this->activePoll_->poll = *source.poll;
+                this->showPollBanner(this->activePoll_->id,
+                                     this->activePoll_->poll, false);
             }
             return false;
 
@@ -516,12 +522,18 @@ bool YouTubeChannel::prepareBannerEvent(YouTubeMessage &source)
             source.id = u"closed:"_s + targetID;
             if (this->activePoll_ && this->activePoll_->id == targetID)
             {
+                this->showPollBanner(targetID, this->activePoll_->poll, true);
                 source.poll = std::move(this->activePoll_->poll);
                 this->activePoll_.reset();
                 return settings->youtubeShowPolls.getValue();
             }
             if (this->pinnedBannerIDs_.erase(targetID) > 0)
             {
+                const auto &pin = this->bannerState().pin;
+                if (pin && pin->pinId == targetID)
+                {
+                    this->clearBannerPin();
+                }
                 source.eventText = u"The pinned message was removed."_s;
                 return settings->youtubeShowPinnedMessages.getValue();
             }
@@ -531,6 +543,104 @@ bool YouTubeChannel::prepareBannerEvent(YouTubeMessage &source)
         default:
             return true;
     }
+}
+
+void YouTubeChannel::showPinBanner(const YouTubeMessage &source)
+{
+    TwitchChannel::PinnedMessage pin;
+    pin.pinId = source.id;
+    pin.messageId = source.targetMessageID;
+    pin.text = source.text;
+    pin.authorId = source.author.channelId;
+    pin.authorName = source.author.displayName;
+    pin.authorLogin = source.author.displayName;
+    pin.pinnedAt = QDateTime::currentDateTimeUtc();
+    // The header reads like "Pinned by <name>"
+    auto pinner = source.eventText.trimmed();
+    static const QRegularExpression pinnedBy(
+        u"^pinned by\\s+"_s, QRegularExpression::CaseInsensitiveOption);
+    pinner.remove(pinnedBy);
+    pinner.remove(u'@');
+    pin.pinnerName = pinner;
+
+    // The pinned chat line itself, built like any other chat message
+    auto copy = source;
+    copy.kind = YouTubeMessageKind::Text;
+    if (!source.targetMessageID.isEmpty())
+    {
+        copy.id = source.targetMessageID;
+    }
+    copy.eventText.clear();
+    MessagePtr message = this->findMessageByID(copy.id);
+    if (!message)
+    {
+        message = YouTubeMessageBuilder::makeMessage(this, copy).first;
+    }
+    this->setBannerPin(std::move(pin), std::move(message));
+}
+
+void YouTubeChannel::showPollBanner(const QString &id, const YouTubePoll &poll,
+                                    bool ended)
+{
+    TwitchChannel::PollEvent event;
+    event.id = u"youtube:"_s + id;
+    event.title = poll.question;
+    event.status = ended ? u"COMPLETED"_s : u"ACTIVE"_s;
+
+    // The metadata reads like "Channel name • 12 votes"
+    const auto parts = poll.metadata.split(u'•');
+    if (parts.size() > 1)
+    {
+        event.createdByName = parts.front().trimmed();
+    }
+    static const QRegularExpression votesPattern(u"([\\d,.\\s]+)\\s*votes?"_s);
+    int totalVotes = -1;
+    if (auto match = votesPattern.match(poll.metadata); match.hasMatch())
+    {
+        auto digits = match.captured(1);
+        digits.remove(QRegularExpression(u"[^\\d]"_s));
+        bool ok = false;
+        const auto parsed = digits.toInt(&ok);
+        if (ok)
+        {
+            totalVotes = parsed;
+        }
+    }
+
+    const auto &current = this->bannerState().poll;
+    event.createdAt = current && current->id == event.id
+                          ? current->createdAt
+                          : QDateTime::currentDateTimeUtc();
+
+    // YouTube only gives percentages, so the votes are worked out from them
+    int index = 0;
+    int sum = 0;
+    for (const auto &choice : poll.choices)
+    {
+        TwitchChannel::PollChoice parsed;
+        parsed.id = QString::number(index++);
+        parsed.title = choice.text;
+        auto percentText = choice.percentage;
+        percentText.remove(u'%');
+        const auto percent = percentText.trimmed().toDouble();
+        parsed.totalVotes =
+            totalVotes >= 0
+                ? static_cast<int>(std::lround(percent * totalVotes / 100.0))
+                : static_cast<int>(std::lround(percent));
+        parsed.freeVotes = parsed.totalVotes;
+        sum += parsed.totalVotes;
+        event.choices.push_back(std::move(parsed));
+    }
+    event.totalVotes = totalVotes >= 0 ? std::max(totalVotes, sum) : sum;
+    if (event.choices.empty())
+    {
+        return;
+    }
+
+    // An ended poll shows its results for a little while
+    this->setBannerPoll(
+        std::move(event),
+        ended ? QDateTime::currentDateTimeUtc().addSecs(30) : QDateTime{});
 }
 
 std::optional<qint64> YouTubeChannel::viewerCount() const
@@ -629,6 +739,9 @@ void YouTubeChannel::applyResolved(const YouTubeResolvedChannel &resolved)
         this->pendingModerationEchoes_.clear();
         this->pinnedBannerIDs_.clear();
         this->activePoll_.reset();
+        this->clearBannerPin();
+        this->clearBannerPoll();
+        this->ownPollMessageID_.clear();
     }
     if (oldVideoID != resolved.videoID)
     {
@@ -2684,4 +2797,200 @@ void YouTubeChannel::withAccessToken(AuthenticatedAction action,
     (*attempt)();
 }
 
+void YouTubeChannel::runOwnerAction(
+    const QString &what,
+    std::function<void(const QString &accessToken,
+                       std::function<void(const YouTubeApiError &)> fail,
+                       std::function<void()> done)>
+        action,
+    std::function<void()> onDone)
+{
+    if (this->liveChatID_.isEmpty())
+    {
+        this->addSystemMessage(
+            u"This YouTube channel has no live chat right now."_s);
+        return;
+    }
+    if (getApp()->getAccounts()->youtube.current()->isAnonymous())
+    {
+        this->addSystemMessage(u"Couldn't "_s + what +
+                               u": log into the channel owner's YouTube "
+                               u"account first."_s);
+        return;
+    }
+    this->withAccessToken(
+        [weak = this->weakFromThis(), what, action = std::move(action),
+         onDone = std::move(onDone)](const QString &accessToken,
+                                     UnauthorizedRetry retryUnauthorized) {
+            auto fail = [weak, what,
+                         retryUnauthorized](const YouTubeApiError &error) {
+                if (retryUnauthorized && retryUnauthorized(error))
+                {
+                    return;
+                }
+                if (auto self = weak.lock())
+                {
+                    auto message = error.message;
+                    if (error.httpStatus == 403)
+                    {
+                        message = u"only the channel owner can do that on "
+                                  u"YouTube."_s;
+                    }
+                    self->addSystemMessage(u"Couldn't "_s + what + u": "_s +
+                                           message);
+                }
+            };
+            auto done = [weak, onDone] {
+                if (weak.lock() && onDone)
+                {
+                    onDone();
+                }
+            };
+            action(accessToken, fail, done);
+        },
+        [weak = this->weakFromThis(), what](const QString &error) {
+            if (auto self = weak.lock())
+            {
+                self->addSystemMessage(u"Couldn't "_s + what + u": "_s + error);
+            }
+        });
+}
+
+void YouTubeChannel::startPoll(const QString &question,
+                               const QStringList &options)
+{
+    if (question.trimmed().isEmpty() || options.size() < 2 ||
+        options.size() > 4)
+    {
+        this->addSystemMessage(
+            u"A YouTube poll needs a question and 2 to 4 options."_s);
+        return;
+    }
+    const auto liveChatID = this->liveChatID_;
+    auto weak = this->weakFromThis();
+    this->runOwnerAction(
+        u"start the poll"_s,
+        [weak, liveChatID, question, options](const QString &accessToken,
+                                              auto fail, auto done) {
+            YouTubeApi::startPoll(
+                liveChatID, question.left(100), options, accessToken,
+                [weak, fail, done](Expected<QString, YouTubeApiError> result) {
+                    if (!result)
+                    {
+                        fail(result.error());
+                        return;
+                    }
+                    if (auto self = weak.lock())
+                    {
+                        self->ownPollMessageID_ = *result;
+                        self->addSystemMessage(u"Poll started."_s);
+                    }
+                    done();
+                });
+        });
+}
+
+void YouTubeChannel::endPoll()
+{
+    const auto liveChatID = this->liveChatID_;
+    const auto known = this->ownPollMessageID_;
+    auto weak = this->weakFromThis();
+    this->runOwnerAction(u"end the poll"_s, [weak, liveChatID, known](
+                                                const QString &accessToken,
+                                                auto fail, auto done) {
+        auto end = [weak, accessToken, fail, done](const QString &id) {
+            YouTubeApi::endPoll(
+                id, accessToken,
+                [weak, fail, done](Expected<void, YouTubeApiError> result) {
+                    if (!result)
+                    {
+                        fail(result.error());
+                        return;
+                    }
+                    if (auto self = weak.lock())
+                    {
+                        self->ownPollMessageID_.clear();
+                        self->addSystemMessage(u"Poll ended."_s);
+                    }
+                    done();
+                });
+        };
+        // Polls started elsewhere are looked up first
+        YouTubeApi::findActivePoll(
+            liveChatID, accessToken,
+            [weak, known, end,
+             fail](Expected<QString, YouTubeApiError> result) {
+                QString id = result ? *result : QString{};
+                if (id.isEmpty())
+                {
+                    id = known;
+                }
+                if (id.isEmpty())
+                {
+                    if (!result)
+                    {
+                        fail(result.error());
+                    }
+                    else if (auto self = weak.lock())
+                    {
+                        self->addSystemMessage(u"There's no poll running."_s);
+                    }
+                    return;
+                }
+                end(id);
+            });
+    });
+}
+
+void YouTubeChannel::setModerator(const QString &channelID, bool moderator)
+{
+    if (channelID.isEmpty())
+    {
+        return;
+    }
+    const auto liveChatID = this->liveChatID_;
+    const auto name = this->displayNameForUser(channelID);
+    auto weak = this->weakFromThis();
+    this->runOwnerAction(
+        moderator ? u"add the moderator"_s : u"remove the moderator"_s,
+        [weak, liveChatID, channelID, moderator, name](
+            const QString &accessToken, auto fail, auto done) {
+            auto report = [weak, moderator, name, done] {
+                if (auto self = weak.lock())
+                {
+                    const auto who = name.isEmpty() ? u"The user"_s : name;
+                    self->addSystemMessage(
+                        moderator ? who + u" is now a moderator."_s
+                                  : who + u" is no longer a moderator."_s);
+                }
+                done();
+            };
+            if (moderator)
+            {
+                YouTubeApi::addModerator(
+                    liveChatID, channelID, accessToken,
+                    [report, fail](Expected<QString, YouTubeApiError> result) {
+                        if (!result)
+                        {
+                            fail(result.error());
+                            return;
+                        }
+                        report();
+                    });
+            }
+            else
+            {
+                YouTubeApi::removeModerator(
+                    liveChatID, channelID, accessToken,
+                    [report, fail](Expected<void, YouTubeApiError> result) {
+                        if (!result)
+                        {
+                            fail(result.error());
+                            return;
+                        }
+                        report();
+                    });
+            }
+        });
+}
 }

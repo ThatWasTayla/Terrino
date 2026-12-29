@@ -1,11 +1,13 @@
 #include "widgets/helper/PollBanner.hpp"
 
 #include "Application.hpp"
+#include "providers/youtube/YouTubeChannel.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/Theme.hpp"
 #include "singletons/ThemeCustomization.hpp"
 #include "widgets/buttons/SvgButton.hpp"
 #include "widgets/dialogs/PollDialog.hpp"
+#include "widgets/dialogs/YouTubePollDialog.hpp"
 #include "widgets/splits/Split.hpp"
 
 #include <QDateTime>
@@ -328,12 +330,12 @@ PollBanner::PollBanner(Split *split, QWidget *parent)
 }
 
 void PollBanner::setPoll(const std::optional<TwitchChannel::PollEvent> &poll,
-                         TwitchChannel *channel)
+                         Channel *channel)
 {
     if (!poll || !channel || !getSettings()->enablePolls)
     {
         this->poll_ = std::nullopt;
-        this->twitchChannel_ = nullptr;
+        this->bannerChannel_ = nullptr;
         this->metadataLabel_->clear();
         this->titleLabel_->clear();
         this->summaryLabel_->clear();
@@ -359,7 +361,7 @@ void PollBanner::setPoll(const std::optional<TwitchChannel::PollEvent> &poll,
 
     this->poll_ = poll;
     this->pollSnapshotAt_ = QDateTime::currentDateTimeUtc();
-    this->twitchChannel_ = channel;
+    this->bannerChannel_ = channel;
 
     std::vector<int> sortedIndices;
     sortedIndices.reserve(poll->choices.size());
@@ -682,9 +684,10 @@ void PollBanner::updateTimer()
         if (remainingSeconds <= 0 && !this->expiryRefreshQueued_)
         {
             this->expiryRefreshQueued_ = true;
-            if (this->twitchChannel_ != nullptr)
+            if (auto *twitch =
+                    dynamic_cast<TwitchChannel *>(this->bannerChannel_))
             {
-                this->twitchChannel_->refreshPollIfStale(true);
+                twitch->refreshPollIfStale(true);
             }
         }
 
@@ -869,13 +872,20 @@ void PollBanner::updateLabelStyles()
 
 void PollBanner::openPollDialog()
 {
-    if (this->twitchChannel_ == nullptr)
+    if (auto *youtube = dynamic_cast<YouTubeChannel *>(this->bannerChannel_);
+        youtube != nullptr && youtube->isBroadcaster())
+    {
+        YouTubePollDialog::showDialog(youtube, this->split_);
+        return;
+    }
+    auto *twitch = dynamic_cast<TwitchChannel *>(this->bannerChannel_);
+    if (twitch == nullptr)
     {
         return;
     }
 
     this->split_->setFocus(Qt::MouseFocusReason);
-    PollDialog::showDialog(this->twitchChannel_, this->split_, this->poll_,
+    PollDialog::showDialog(twitch, this->split_, this->poll_,
                            PollDialog::OpenMode::ShowPollResults);
 }
 

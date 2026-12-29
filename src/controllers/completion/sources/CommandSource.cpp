@@ -495,6 +495,13 @@ bool shouldHideCommand(const CommandItem &item, bool hideUnavailable,
         return !commands::isChattersCommandAvailable(channel);
     }
 
+    if (isYouTubeChannel && (command == "/mod" || command == "/unmod" ||
+                             command == "/poll" || command == "/endpoll"))
+    {
+        // YouTube only lets the channel owner do these
+        return channel == nullptr || !channel->isBroadcaster();
+    }
+
     if (roleManagementCommands().contains(command))
     {
         return !hasMoltorinoRoleManagementAccess;

@@ -435,6 +435,8 @@ set(SOURCE_FILES
         messages/search/SubtierPredicate.cpp
         messages/search/SubtierPredicate.hpp
 
+        providers/BannerSource.cpp
+        providers/BannerSource.hpp
         providers/IvrApi.cpp
         providers/IvrApi.hpp
         providers/NetworkConfigurationProvider.cpp
@@ -1032,6 +1034,8 @@ set(SOURCE_FILES
         widgets/dialogs/QualityPopup.hpp
         widgets/dialogs/PredictionDialog.cpp
         widgets/dialogs/PredictionDialog.hpp
+        widgets/dialogs/KickRewardQueuePanel.cpp
+        widgets/dialogs/KickRewardQueuePanel.hpp
         widgets/dialogs/PollDialog.cpp
         widgets/dialogs/PollDialog.hpp
         widgets/dialogs/ReplyThreadPopup.cpp
@@ -1040,6 +1044,8 @@ set(SOURCE_FILES
         widgets/dialogs/RestoreBackupsDialog.hpp
         widgets/dialogs/RewardRequestQueueDialog.cpp
         widgets/dialogs/RewardRequestQueueDialog.hpp
+        widgets/dialogs/YouTubePollDialog.cpp
+        widgets/dialogs/YouTubePollDialog.hpp
         widgets/dialogs/ActivityPage.cpp
         widgets/dialogs/ActivityPage.hpp
         widgets/dialogs/SelectChannelDialog.cpp

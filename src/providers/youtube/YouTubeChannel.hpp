@@ -3,6 +3,7 @@
 #include "common/Channel.hpp"
 #include "common/ChannelChatters.hpp"
 #include "messages/Emote.hpp"
+#include "providers/BannerSource.hpp"
 #include "providers/youtube/YouTubeApi.hpp"
 #include "providers/youtube/YouTubeTypes.hpp"
 
@@ -21,7 +22,9 @@ namespace chatterino {
 class YouTubeChatServer;
 struct YouTubeAuthor;
 
-class YouTubeChannel : public Channel, public ChannelChatters
+class YouTubeChannel : public Channel,
+                       public ChannelChatters,
+                       public BannerSource
 {
 public:
     YouTubeChannel(QString stableSource, YouTubeChatServer &server);
@@ -74,6 +77,11 @@ public:
 
     bool canUseModerationTools() const;
 
+    /// Polls and moderators. YouTube only lets the channel owner do these
+    void startPoll(const QString &question, const QStringList &options);
+    void endPoll();
+    void setModerator(const QString &channelID, bool moderator);
+
     bool canModerateTarget(const YouTubeAuthor &author) const;
 
     /// Like Twitch's "Monitor" (low trust), but kept on this
@@ -109,6 +117,15 @@ private:
     using AuthenticationFailure = std::function<void(const QString &error)>;
 
     void addLoginMessage();
+    /// Runs an owner-only action with a fresh token, reporting errors in chat
+    void runOwnerAction(
+        const QString &what,
+        std::function<void(const QString &accessToken,
+                           std::function<void(const YouTubeApiError &)> fail,
+                           std::function<void()> done)>
+            action,
+        std::function<void()> onDone = {});
+    QString ownPollMessageID_;
     /// YouTube's web chat only says "a moderator removed
     /// messages". For moderators and owners, YouTube's API says who did it
     /// and whether it was a timeout or a ban, so look it up and replace the
@@ -135,6 +152,9 @@ private:
     QString displayNameForUser(const QString &channelID) const;
     /// Tracks pins and polls. Returns false if the event shouldn't be shown
     bool prepareBannerEvent(YouTubeMessage &source);
+    /// Pins and polls in the banners above chat
+    void showPinBanner(const YouTubeMessage &source);
+    void showPollBanner(const QString &id, const YouTubePoll &poll, bool ended);
     void disableMessagesForBan(const QString &channelID);
     void restoreMessagesForUser(const QString &channelID);
     void rejectModerationAccess(const YouTubeApiError &error);

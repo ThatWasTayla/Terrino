@@ -3,14 +3,15 @@
 #include "common/Atomic.hpp"
 #include "common/Channel.hpp"
 #include "common/ChannelChatters.hpp"
+#include "providers/BannerSource.hpp"
 #include "util/CancellationToken.hpp"
 
 #include <pajlada/signals/signal.hpp>
 
 #include <chrono>
 #include <map>
-#include <span>
 #include <queue>
+#include <span>
 #include <unordered_map>
 
 namespace chatterino {
@@ -34,7 +35,7 @@ struct EmoteName;
 struct KickChannelInfo;
 struct KickPrivateChannelSubBadge;
 
-class KickChannel : public Channel, public ChannelChatters
+class KickChannel : public Channel, public ChannelChatters, public BannerSource
 {
 public:
     struct UserInit {
@@ -136,6 +137,9 @@ public:
     };
     bool updateLiveStatus(bool live, const QString &title);
     void updateStreamData(const KickChannelInfo &info);
+    /// Viewers, thumbnail and uptime from Kick's site API, which
+    /// works without a Kick login. At most once a minute.
+    void refreshPublicStreamData();
     const StreamData &streamData() const;
     pajlada::Signals::NoArgSignal streamDataChanged;
     pajlada::Signals::NoArgSignal liveStatusChanged;
@@ -221,6 +225,7 @@ private:
     bool isVip_ = false;
 
     StreamData streamData_;
+    qint64 lastPublicRefresh_ = 0;
     std::map<unsigned, ImagePtr> subBadgeImages_;
     std::unordered_map<unsigned, EmotePtr> subBadges_;
 };

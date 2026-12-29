@@ -398,7 +398,9 @@ void KickChannel::setVip(bool vip)
 
 bool KickChannel::isBroadcaster() const
 {
-    return this->userID() == getApp()->getAccounts()->kick.current()->userID();
+    // Both are 0 while signed out and the channel is still loading
+    return this->userID() != 0 &&
+           this->userID() == getApp()->getAccounts()->kick.current()->userID();
 }
 
 bool KickChannel::hasModRights() const
@@ -483,6 +485,52 @@ void KickChannel::updateStreamData(const KickChannelInfo &info)
     {
         this->streamDataChanged.invoke();
     }
+}
+
+void KickChannel::refreshPublicStreamData()
+{
+    const auto now = QDateTime::currentMSecsSinceEpoch();
+    if (now - this->lastPublicRefresh_ < 60'000)
+    {
+        return;
+    }
+    this->lastPublicRefresh_ = now;
+    auto weak = this->weakFromThis();
+    KickApi::privateChannelInfo(
+        this->slug_.isEmpty() ? this->getName() : this->slug_,
+        [weak](const ExpectedStr<KickPrivateChannelInfo> &res) {
+            auto self = std::static_pointer_cast<KickChannel>(weak.lock());
+            // Kick may leave out whether it's live. Keep what we know then
+            if (!self || !res || !res->isLive)
+            {
+                return;
+            }
+            self->updateLiveStatus(*res->isLive, res->streamTitle);
+            if (!self->streamData_.isLive)
+            {
+                return;
+            }
+            if (res->channelID != 0)
+            {
+                self->streamData_.thumbnailUrl =
+                    u"https://web.kick.com/api/v1/channels/%1/thumbnail.jpeg"
+                    u"?height=360"_s.arg(res->channelID);
+            }
+            self->streamData_.viewerCount = res->viewerCount;
+            if (!res->categoryName.isEmpty())
+            {
+                self->streamData_.category = res->categoryName;
+            }
+            if (res->startTime.isValid())
+            {
+                const auto minutes =
+                    res->startTime.secsTo(QDateTime::currentDateTimeUtc()) / 60;
+                self->streamData_.uptime =
+                    QString::number(minutes / 60) + u"h "_s +
+                    QString::number(minutes % 60) + u"m"_s;
+            }
+            self->streamDataChanged.invoke();
+        });
 }
 
 const KickChannel::StreamData &KickChannel::streamData() const

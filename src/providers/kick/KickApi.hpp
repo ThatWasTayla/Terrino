@@ -4,11 +4,15 @@
 
 #include <QDateTime>
 #include <QString>
+#include <QStringList>
+#include <QTimeZone>
 
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
+#include <vector>
 
 namespace chatterino {
 
@@ -56,6 +60,7 @@ struct KickPrivateChannelInfo {
     /// The live video's HLS link, for the stream player
     QString playbackUrl;
     uint64_t viewerCount = 0;
+    QDateTime startTime;
     QString categoryName;
 };
 
@@ -108,6 +113,37 @@ struct KickChannelInfo {
     QString slug;
 };
 
+/// A category found by name
+struct KickCategoryResult {
+    explicit KickCategoryResult(BoostJsonObject obj);
+    uint64_t id = 0;
+    QString name;
+};
+
+/// A channel reward of the logged-in streamer
+struct KickReward {
+    explicit KickReward(BoostJsonObject obj);
+    QString id;
+    QString title;
+    uint64_t cost = 0;
+    bool userInputRequired = false;
+};
+
+/// A pending redemption. Kick may group them by reward, in which
+/// case the group's reward is filled in
+struct KickRedemption {
+    explicit KickRedemption(BoostJsonObject obj);
+    QString id;
+    QString rewardID;
+    QString rewardTitle;
+    uint64_t userID = 0;
+    QString userName;
+    QString userInput;
+    QDateTime redeemedAt;
+    /// Filled in when the item was a group of redemptions for one reward
+    std::vector<KickRedemption> grouped;
+};
+
 struct KickPrivateChannelInfoSmall {
     explicit KickPrivateChannelInfoSmall(BoostJsonObject obj);
     KickPrivateUserInfo user;
@@ -155,6 +191,16 @@ public:
                    Callback<void> cb);
 
     void deleteChatMessage(const QString &messageID, Callback<void> cb);
+
+    /// Stream title and category of the logged-in streamer
+    void updateChannel(std::optional<uint64_t> categoryID,
+                       std::optional<QString> title, Callback<void> cb);
+    void searchCategories(const QString &name,
+                          Callback<std::vector<KickCategoryResult>> cb);
+
+    void getPendingRedemptions(Callback<std::vector<KickRedemption>> cb);
+    void manageRedemptions(bool accept, const QStringList &ids,
+                           Callback<void> cb);
 
     void setAuth(const QString &authToken);
 

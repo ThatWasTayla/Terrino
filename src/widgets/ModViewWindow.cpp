@@ -11,19 +11,23 @@
 #include "common/enums/MessageContext.hpp"
 #include "controllers/commands/CommandController.hpp"
 #include "messages/Message.hpp"
+#include "providers/kick/KickChannel.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
+#include "providers/youtube/YouTubeChannel.hpp"
 #include "singletons/Paths.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/Theme.hpp"
 #include "util/CombinePath.hpp"
 #include "util/Helpers.hpp"
 #include "widgets/dialogs/ChannelEventsPopup.hpp"
+#include "widgets/dialogs/KickRewardQueuePanel.hpp"
 #include "widgets/dialogs/PollDialog.hpp"
 #include "widgets/dialogs/PredictionDialog.hpp"
 #include "widgets/dialogs/RewardRequestQueueDialog.hpp"
 #include "widgets/dialogs/UnbanRequestsDialog.hpp"
 #include "widgets/dialogs/UserInfoPopup.hpp"
+#include "widgets/dialogs/YouTubePollDialog.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/splits/Split.hpp"
 #include "widgets/StreamPlayer.hpp"
@@ -472,6 +476,21 @@ void ModViewWindow::buildPanels()
 
     this->addPanel(u"userLookup"_s, u"User Lookup"_s, this->createUserLookup());
 
+    // What YouTube and Kick let apps do, for the streamer only
+    if (auto youtube =
+            std::dynamic_pointer_cast<YouTubeChannel>(this->channel_);
+        youtube && youtube->isBroadcaster())
+    {
+        this->addPanel(u"poll"_s, u"Poll"_s,
+                       new YouTubePollPanel(this->channel_, this));
+    }
+    if (auto kick = std::dynamic_pointer_cast<KickChannel>(this->channel_);
+        kick && kick->isBroadcaster())
+    {
+        this->addPanel(u"rewardRequests"_s, u"Reward Requests"_s,
+                       new KickRewardQueuePanel(this->channel_, this));
+    }
+
     if (!twitch)
     {
         return;
@@ -602,6 +621,12 @@ void ModViewWindow::applyDefaultLayout()
         }
         this->tabifyDockWidget(bottom, lookup);
         bottom->raise();
+    }
+    if (auto *rewards = dock(u"rewardRequests"_s);
+        rewards != nullptr && queues == nullptr)
+    {
+        this->tabifyDockWidget(lookup, rewards);
+        rewards->raise();
     }
 
     if (player != nullptr)

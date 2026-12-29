@@ -84,6 +84,11 @@ private:
     void onChatroomUpdatedEvent(KickChannel *channel, BoostJsonObject data);
 
     void onKnownIgnoredMessage(KickChannel *channel, BoostJsonObject data);
+    /// Kick predictions and polls in the banners above chat.
+    /// PredictionCreated and PredictionUpdated both carry the full state
+    void onPredictionEvent(KickChannel *channel, BoostJsonObject data);
+    void onPollUpdateEvent(KickChannel *channel, BoostJsonObject data);
+    void onPollDeleteEvent(KickChannel *channel, BoostJsonObject data);
 
     void loadGlobalEmotesIfNeeded();
 

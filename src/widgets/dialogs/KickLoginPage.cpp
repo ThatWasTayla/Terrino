@@ -103,12 +103,20 @@ public:
         this->statusLabel.setWordWrap(true);
         this->statusLabel.setTextFormat(Qt::PlainText);
 
+        // The shared browser login app may not have the reward permissions, and
+        // Kick could refuse the whole login over them, so they're only asked
+        // for with someone's own app
+        QString scope = u"user:read channel:read channel:write chat:write "
+                        "moderation:ban moderation:chat_message:manage"_s;
+        if (this->credentials.publicProxy.isEmpty())
+        {
+            scope += u" channel:rewards:read channel:rewards:write"_s;
+        }
         QUrlQuery query{
             {"response_type", "code"},
             {"client_id", this->credentials.clientID},
             {"redirect_uri", REDIRECT_URL},
-            {"scope", "user:read channel:read channel:write chat:write "
-                      "moderation:ban moderation:chat_message:manage"},
+            {"scope", scope},
             {"code_challenge", this->authParams.codeChallenge},
             {"code_challenge_method", "S256"},
             {"state", this->authParams.state},
@@ -444,7 +452,9 @@ void KickLoginPage::refreshState()
             "href=\"https://kick.com/settings/developer\">Kick developer "
             "settings</a>. "
             "Add this redirect URL: <code>" %
-            REDIRECT_URL % "</code>");
+            REDIRECT_URL %
+            "</code><br>To handle reward requests in Mod View, turn on the "
+            "app's permissions to read and write channel rewards.");
     }
     else
     {
