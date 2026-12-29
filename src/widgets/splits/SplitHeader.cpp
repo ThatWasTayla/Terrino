@@ -44,6 +44,7 @@
 #include "widgets/buttons/SvgButton.hpp"
 #include "widgets/dialogs/ChannelManagementDialog.hpp"
 #include "widgets/dialogs/ChatAutomationDialog.hpp"
+#include "widgets/dialogs/ClipBrowser.hpp"
 #include "widgets/dialogs/SettingsDialog.hpp"
 #include "widgets/helper/AutoModReviewBar.hpp"
 #include "widgets/helper/ChannelView.hpp"
@@ -984,6 +985,17 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
             manageAction->setToolTip(
                 "Edit stream information or run a commercial as the "
                 "broadcaster or a verified channel editor.");
+
+            menu->addAction(
+                "Browse clips...", this->split_,
+                [managedChannel, parent = this->split_] {
+                    if (!managedChannel->roomId().isEmpty())
+                    {
+                        ClipBrowser::showFor(managedChannel->getName(),
+                                             managedChannel->roomId(),
+                                             managedChannel, parent);
+                    }
+                });
 
             menu->addAction(
                     "Create a clip",

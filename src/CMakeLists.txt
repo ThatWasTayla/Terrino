@@ -956,6 +956,8 @@ set(SOURCE_FILES
         widgets/dialogs/ChannelPointsDialog.hpp
         widgets/dialogs/ChatAutomationDialog.cpp
         widgets/dialogs/ChatAutomationDialog.hpp
+        widgets/dialogs/ClipBrowser.cpp
+        widgets/dialogs/ClipBrowser.hpp
         widgets/dialogs/ColorPickerDialog.cpp
         widgets/dialogs/ColorPickerDialog.hpp
         widgets/dialogs/CrossBanDialog.cpp

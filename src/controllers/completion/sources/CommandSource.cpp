@@ -48,6 +48,7 @@ QString commandUsage(const QString &command)
         {"/clear", ""},
         {"/clearmessages", ""},
         {"/clip", ""},
+        {"/clips", "[channel]"},
         {"/color", "<color>"},
         {"/commercial", "<length>"},
         {"/completeprediction", "<outcome>"},
