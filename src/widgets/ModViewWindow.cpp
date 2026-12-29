@@ -26,6 +26,7 @@
 #include "widgets/dialogs/UserInfoPopup.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/splits/Split.hpp"
+#include "widgets/StreamPlayer.hpp"
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -63,7 +64,7 @@ using namespace Qt::Literals::StringLiterals;
 namespace {
 
 /// Bump when the panels change, so old saved layouts don't hide new panels
-constexpr int LAYOUT_VERSION = 1;
+constexpr int LAYOUT_VERSION = 2;
 
 std::vector<QPointer<ModViewWindow>> &openWindows()
 {
@@ -328,6 +329,17 @@ ModViewWindow::ModViewWindow(ChannelPtr channel)
     this->defaultState_ = this->saveState(LAYOUT_VERSION);
     this->restoreLayout();
 
+    // A panel that was closed last time is hidden without its action changing
+    if (const auto it = this->docks_.find(u"player"_s);
+        it != this->docks_.end() && it->second->isHidden())
+    {
+        if (auto *player =
+                dynamic_cast<StreamPlayerWindow *>(it->second->widget()))
+        {
+            player->setActive(false);
+        }
+    }
+
     // Menu: show/hide panels, reset the layout
     auto *panels = this->menuBar()->addMenu(u"Panels"_s);
     std::vector<QDockWidget *> sorted;
@@ -354,17 +366,18 @@ ModViewWindow::ModViewWindow(ChannelPtr channel)
         this->resetLayout();
     });
     layoutMenu->addAction(u"Lock panels"_s)->setCheckable(true);
-    QObject::connect(
-        layoutMenu->actions().last(), &QAction::toggled, this,
-        [this](bool locked) {
-            for (const auto &[id, dock] : this->docks_)
-            {
-                auto features = dock->features();
-                features.setFlag(QDockWidget::DockWidgetMovable, !locked);
-                features.setFlag(QDockWidget::DockWidgetFloatable, !locked);
-                dock->setFeatures(features);
-            }
-        });
+    QObject::connect(layoutMenu->actions().last(), &QAction::toggled, this,
+                     [this](bool locked) {
+                         for (const auto &[id, dock] : this->docks_)
+                         {
+                             auto features = dock->features();
+                             features.setFlag(QDockWidget::DockWidgetMovable,
+                                              !locked);
+                             features.setFlag(QDockWidget::DockWidgetFloatable,
+                                              !locked && id != u"player");
+                             dock->setFeatures(features);
+                         }
+                     });
 
     // Quitting Terrino doesn't close this window first
     QObject::connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
@@ -437,6 +450,25 @@ void ModViewWindow::buildPanels()
         u"modActions"_s, u"Mod Actions"_s,
         ChannelEventsPopup::createPanel(ChannelEventsKind::ModActions,
                                         this->channel_, this->chat_, this));
+
+    // The video can't move between windows, so its panel can't float. Closing
+    // the panel stops the stream
+    if (auto *player =
+            StreamPlayerWindow::createEmbedded(*this->channel_, this))
+    {
+        auto *dock = this->addPanel(u"player"_s, u"Stream"_s, player);
+        dock->setFeatures(QDockWidget::DockWidgetClosable |
+                          QDockWidget::DockWidgetMovable);
+        // The menu ticks the action before it shows or hides the panel, so
+        // look once that is done. Minimizing the window hides the panel too,
+        // but doesn't close it
+        QObject::connect(dock->toggleViewAction(), &QAction::toggled, player,
+                         [player, dock] {
+                             QTimer::singleShot(0, player, [player, dock] {
+                                 player->setActive(!dock->isHidden());
+                             });
+                         });
+    }
 
     this->addPanel(u"userLookup"_s, u"User Lookup"_s, this->createUserLookup());
 
@@ -518,14 +550,22 @@ void ModViewWindow::applyDefaultLayout()
         d->show();
     }
 
-    // Three columns, like Twitch: mod actions | chat | activity and the queues
+    // Three columns, like Twitch: stream and mod actions | chat | activity
+    // and the queues
     auto *chat = dock(u"chat"_s);
     auto *left = dock(u"modActions"_s);
+    auto *player = dock(u"player"_s);
     auto *activity = dock(u"activity"_s);
     this->addDockWidget(Qt::LeftDockWidgetArea, left);
     this->splitDockWidget(left, chat, Qt::Horizontal);
     this->splitDockWidget(chat, activity, Qt::Horizontal);
 
+    if (player != nullptr)
+    {
+        // The stream goes above mod actions
+        this->splitDockWidget(left, player, Qt::Vertical);
+        this->splitDockWidget(player, left, Qt::Vertical);
+    }
     if (auto *quick = dock(u"quickActions"_s))
     {
         this->splitDockWidget(left, quick, Qt::Vertical);
@@ -564,6 +604,10 @@ void ModViewWindow::applyDefaultLayout()
         bottom->raise();
     }
 
+    if (player != nullptr)
+    {
+        this->resizeDocks({player, left}, {300, 280}, Qt::Vertical);
+    }
     this->resizeDocks({left, chat, activity}, {440, 460, 420}, Qt::Horizontal);
     if (queues != nullptr && bottom != nullptr)
     {

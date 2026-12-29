@@ -36,6 +36,8 @@ class Feed;
 enum class ChannelEventsKind {
     Activity,
     ModActions,
+    /// The channel's stream: the split shows the player
+    Stream,
 };
 
 /// A channel's activity (subs, bits, raids, follows, ...) or mod

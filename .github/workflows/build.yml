@@ -219,6 +219,35 @@ jobs:
           windeployqt bin/Terrino.exe --release --no-compiler-runtime --no-translations --no-opengl-sw --dir Terrino/ --force-openssl
           cp bin/Terrino.exe Terrino/
           cp -r bin/licenses Terrino/
+          # The stream player's video library: a fixed version, checked against
+          # its known checksum. If it can't be fetched, the build still
+          # finishes and the player explains that it's missing.
+          if ("${{ env.C2_ARCH }}" -ne "arm") {
+            try {
+              $mpv = "mpv-dev-x86_64-20261108-git-55d3feb45c.7z"
+              Invoke-WebRequest "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/$mpv/download" -UserAgent "Wget" -OutFile mpv-dev.7z
+              if ((Get-FileHash mpv-dev.7z -Algorithm SHA256).Hash -ne "7c147cb7ceaba717414e782ef4398de728f679db6e86daaa8aeb175670cb7994") { throw "checksum mismatch" }
+              7z e mpv-dev.7z libmpv-2.dll -oTerrino -y -r
+              if (!(Test-Path Terrino/libmpv-2.dll)) { throw "libmpv-2.dll not found in $mpv" }
+              cp ../resources/licenses/libmpv.txt Terrino/licenses/
+            } catch {
+              Write-Warning "Couldn't add libmpv: $_"
+            }
+          }
+          # yt-dlp, which the player uses when YouTube gives no stream link.
+          # It has to be recent to work, so this is the latest version, checked
+          # against yt-dlp's published checksums.
+          try {
+            $base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download"
+            Invoke-WebRequest "$base/yt-dlp.exe" -OutFile yt-dlp.exe
+            Invoke-WebRequest "$base/SHA2-256SUMS" -OutFile yt-dlp-sums.txt
+            $expected = (Select-String -Path yt-dlp-sums.txt -Pattern '\syt-dlp\.exe$').Line.Split(' ')[0]
+            $actual = (Get-FileHash yt-dlp.exe -Algorithm SHA256).Hash
+            if (-not $expected -or $actual -ne $expected.ToUpper()) { throw "checksum mismatch" }
+            Move-Item yt-dlp.exe Terrino/yt-dlp.exe -Force
+          } catch {
+            Write-Warning "Couldn't add yt-dlp: $_"
+          }
           ..\.CI\deploy-crt.ps1 Terrino -Architecture ${{ env.C2_ARCH == 'arm' && 'arm64' || 'x64' }}
           7z a bin/Terrino-${{ env.C2_ARCH }}-Qt-${{ matrix.qt-version }}.pdb.7z bin/Terrino.pdb
 

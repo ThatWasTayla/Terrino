@@ -1191,6 +1191,43 @@ public:
     BoolSetting showHypeTrainBar{"/terrino/hypeTrain/showBar", true};
     BoolSetting showHypeTrainMessages{"/terrino/hypeTrain/showMessages", true};
 
+    /// Stream player (libmpv)
+    /// Quality: source, 1080p, 720p, 480p, 360p, 160p or audio
+    QStringSetting streamPlayerQuality{"/terrino/player/quality", "source"};
+    IntSetting streamPlayerVolume{"/terrino/player/volume", 80};
+    /// Show captions in the player when the stream has them
+    BoolSetting streamPlayerCaptions{"/terrino/player/captions", false};
+    /// Show the stream's chat beside the video
+    BoolSetting streamPlayerShowChat{"/terrino/player/showChat", false};
+    IntSetting streamPlayerChatWidth{"/terrino/player/chatWidth", 340};
+    BoolSetting streamPlayerAlwaysOnTop{"/terrino/player/alwaysOnTop", false};
+    BoolSetting streamPlayerShowStats{"/terrino/player/showStats", true};
+    /// Start at the newest part of the stream instead of a few seconds back
+    BoolSetting streamPlayerLowLatencyStart{"/terrino/player/lowLatencyStart",
+                                            true};
+    /// Latency reducer: speeds playback up a little while it's behind
+    BoolSetting streamPlayerLatencyReducer{"/terrino/player/latencyReducer",
+                                           true};
+    /// Twitch/Kick: play low-latency parts while they're still being made
+    BoolSetting streamPlayerPrefetch{"/terrino/player/prefetch", true};
+    /// Twitch: leave ad parts out (shows a wait screen during the break)
+    BoolSetting streamPlayerSkipAds{"/terrino/player/skipAds", false};
+    /// Time video to the monitor's refresh rate (smoother catch-up)
+    BoolSetting streamPlayerSmoothMotion{"/terrino/player/smoothMotion", true};
+    /// Smaller player buffers and quicker start-up
+    BoolSetting streamPlayerLowLatencyMode{"/terrino/player/lowLatencyMode",
+                                           true};
+    /// Seconds behind live to aim for, when the stream has time stamps
+    QStringSetting streamPlayerTargetDelay{"/terrino/player/targetDelay",
+                                           "2.0"};
+    /// Seconds of video to keep buffered (lower = closer to live)
+    QStringSetting streamPlayerTargetBuffer{"/terrino/player/targetBuffer",
+                                            "1.5"};
+    /// Fastest catch-up speed, like "1.10"
+    QStringSetting streamPlayerMaxSpeed{"/terrino/player/maxSpeed", "1.10"};
+    /// Skip ahead when this many seconds behind ("0" = never)
+    QStringSetting streamPlayerJumpBehind{"/terrino/player/jumpBehind", "10"};
+
     /// Shout out raiders in channels you moderate
     BoolSetting autoShoutoutRaids{"/terrino/raids/autoShoutout", false};
     QStringSetting raidShoutoutCommand{"/terrino/raids/shoutoutCommand",

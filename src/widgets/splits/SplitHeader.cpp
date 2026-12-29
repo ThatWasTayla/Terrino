@@ -57,6 +57,7 @@
 #include "widgets/Notebook.hpp"
 #include "widgets/splits/Split.hpp"
 #include "widgets/splits/SplitContainer.hpp"
+#include "widgets/StreamPlayer.hpp"
 #include "widgets/TooltipWidget.hpp"
 #include "widgets/Window.hpp"
 
@@ -97,7 +98,7 @@ void openEventsSplit(ChannelEventsKind kind, const ChannelPtr &source,
         newSplit, {.relativeSplit = split, .direction = SplitDirection::Right});
 }
 
-/// Mod View as a tab: mod actions on the left, chat in the middle, the
+/// Mod View as a tab: the stream and mod actions on the left, chat in the middle, the
 /// activity feed and AutoMod on the right
 void openModViewTab(const ChannelPtr &source)
 {
@@ -118,6 +119,12 @@ void openModViewTab(const ChannelPtr &source)
         ChannelEventsChannel::create(ChannelEventsKind::ModActions, source)));
     container->insertSplit(
         modActions, {.relativeSplit = chat, .direction = SplitDirection::Left});
+
+    auto *stream = new Split(container);
+    stream->setChannel(IndirectChannel(
+        ChannelEventsChannel::create(ChannelEventsKind::Stream, source)));
+    container->insertSplit(stream, {.relativeSplit = modActions,
+                                    .direction = SplitDirection::Above});
 
     auto *activity = new Split(container);
     activity->setChannel(IndirectChannel(
@@ -1036,7 +1043,10 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
     if (auto events = std::dynamic_pointer_cast<ChannelEventsChannel>(
             this->split_->getChannel()))
     {
-        events->addFilterActions(menu->addMenu("Show events"));
+        if (events->kind() != ChannelEventsKind::Stream)
+        {
+            events->addFilterActions(menu->addMenu("Show events"));
+        }
     }
     tools::addToolsMenu(menu.get(), this->split_);
     menu->addSeparator();
@@ -1083,6 +1093,16 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
                     this->split_, &Split::openModViewInBrowser);
             }
         }
+
+        auto *watch = menu->addMenu("Watch stream");
+        watch->addAction("Open in a window", this->split_, [selected] {
+            StreamPlayerWindow::showForChannel(*selected);
+        });
+        watch->addAction("Open in a new split", this->split_,
+                         [selected, split = this->split_] {
+                             openEventsSplit(ChannelEventsKind::Stream,
+                                             selected, split);
+                         });
 
         // Only Twitch keeps these for the channel's owner and moderators
         if (ChannelEventsPopup::supportsChannel(selected) &&

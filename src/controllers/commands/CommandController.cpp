@@ -65,6 +65,7 @@
 #include "util/Twitch.hpp"
 #include "widgets/dialogs/ClipBrowser.hpp"
 #include "widgets/dialogs/ToolPopups.hpp"
+#include "widgets/StreamPlayer.hpp"
 
 #include <QString>
 #include <QStringBuilder>
@@ -554,6 +555,7 @@ CommandController::CommandController(const Paths &paths)
 
     this->registerCommand("/clip", &commands::clip);
     this->registerCommand("/clips", &commands::openClipBrowser);
+    this->registerCommand("/player", &commands::openStreamPlayer);
 
     this->registerCommand("/saved",
                           [](const QStringList &, ChannelPtr) -> QString {

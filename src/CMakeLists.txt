@@ -924,6 +924,10 @@ set(SOURCE_FILES
         widgets/MarkdownLabel.hpp
         widgets/ModViewWindow.cpp
         widgets/ModViewWindow.hpp
+        widgets/StreamPlayer.cpp
+        widgets/StreamPlayer.hpp
+        widgets/helper/LowLatencyHlsProxy.cpp
+        widgets/helper/LowLatencyHlsProxy.hpp
         widgets/Notebook.cpp
         widgets/Notebook.hpp
         widgets/OverlayWindow.cpp

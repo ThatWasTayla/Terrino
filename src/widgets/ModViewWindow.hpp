@@ -28,7 +28,7 @@ class Split;
 
 /// A Twitch-style Mod View: chat, the activity feed, mod actions, the
 /// AutoMod, unban request and reward request queues, polls, predictions,
-/// a user lookup and quick actions as panels that can be dragged,
+/// a user lookup, quick actions and the stream as panels that can be dragged,
 /// docked side by side or as tabs, resized, floated and hidden. The
 /// layout is saved for each channel.
 class ModViewWindow final : public QMainWindow

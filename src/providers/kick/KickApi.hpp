@@ -53,6 +53,8 @@ struct KickPrivateChannelInfo {
     QString streamTitle;
     /// The profile banner, for usercards (may be empty)
     QString bannerUrl;
+    /// The live video's HLS link, for the stream player
+    QString playbackUrl;
     uint64_t viewerCount = 0;
     QString categoryName;
 };

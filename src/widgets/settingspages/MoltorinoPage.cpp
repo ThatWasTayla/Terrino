@@ -2280,6 +2280,124 @@ MoltorinoPage::MoltorinoPage()
         ->conditionallyEnabledBy(s.sendActivityHeartbeats)
         ->addTo(*view);
 
+    view->addTitle("Stream player");
+    view->addDescription(
+        "Watch a stream in its own window with /player, or with \"Watch "
+        "stream\" in a chat's menu. Space pauses, M mutes, F goes fullscreen "
+        "and S takes a screenshot.");
+
+    SettingWidget::dropdown("Default quality", s.streamPlayerQuality,
+                            {{"Source (best)", "source"},
+                             {"1080p", "1080p"},
+                             {"720p", "720p"},
+                             {"480p", "480p"},
+                             {"360p", "360p"},
+                             {"160p", "160p"},
+                             {"Audio only", "audio"}})
+        ->setTooltip("The quality a stream starts in. If it isn't available, "
+                     "the closest one below it is used.")
+        ->addTo(*view);
+
+    SettingWidget::checkbox("Start at the newest part of the stream",
+                            s.streamPlayerLowLatencyStart)
+        ->setTooltip("Start playing as close to live as possible instead of a "
+                     "few seconds back. Applies to players opened afterwards.")
+        ->addTo(*view);
+
+    SettingWidget::checkbox("Play low-latency parts as they're made",
+                            s.streamPlayerPrefetch)
+        ->setTooltip("Twitch and Kick list the next parts of a low-latency "
+                     "stream before they're finished. Playing them while "
+                     "they're being made gets you 2-4 seconds closer to live, "
+                     "like the Twitch website. Applies when a stream starts.")
+        ->addTo(*view);
+
+    SettingWidget::checkbox("Hide Twitch ads (wait out ad breaks instead)",
+                            s.streamPlayerSkipAds)
+        ->setTooltip("Leave Twitch's ads out of the video. Twitch doesn't send "
+                     "the stream during an ad break, so you see a countdown "
+                     "until it comes back instead of the ad. This likely goes "
+                     "against Twitch's terms, the streamer isn't paid for ads "
+                     "you don't see, and it can stop working if Twitch changes "
+                     "how ads are marked. With Turbo or a sub to the channel "
+                     "you get no ads anyway. Applies when a stream starts.")
+        ->addTo(*view);
+
+    SettingWidget::checkbox("Smooth motion", s.streamPlayerSmoothMotion)
+        ->setTooltip("Time the video to your monitor's refresh rate, so "
+                     "motion is even and speeding up to catch up isn't "
+                     "noticeable. Turn off if video and sound drift apart on "
+                     "your PC. Applies to players opened afterwards.")
+        ->addTo(*view);
+
+    SettingWidget::checkbox("Low-latency player settings",
+                            s.streamPlayerLowLatencyMode)
+        ->setTooltip("A quicker start when opening a stream. Applies to "
+                     "players opened afterwards.")
+        ->addTo(*view);
+
+    SettingWidget::checkbox("Latency reducer", s.streamPlayerLatencyReducer)
+        ->setTooltip("Keep the stream close to live: when it falls behind, "
+                     "play slightly faster (with normal-sounding audio) until "
+                     "it catches up.")
+        ->addTo(*view);
+
+    SettingWidget::dropdown("Target delay behind live",
+                            s.streamPlayerTargetDelay,
+                            {{"1 second (closest to live)", "1.0"},
+                             {"1.5 seconds", "1.5"},
+                             {"2 seconds", "2.0"},
+                             {"3 seconds", "3.0"},
+                             {"4 seconds", "4.0"},
+                             {"6 seconds (smoothest)", "6.0"}})
+        ->setTooltip("For Twitch and Kick, which have time stamps: how far "
+                     "behind the live moment to stay. Shown as \"Delay\" under "
+                     "the video.")
+        ->conditionallyEnabledBy(s.streamPlayerLatencyReducer)
+        ->addTo(*view);
+
+    SettingWidget::dropdown("Target buffer (other sites)",
+                            s.streamPlayerTargetBuffer,
+                            {{"1 second (closest to live)", "1.0"},
+                             {"1.5 seconds", "1.5"},
+                             {"2 seconds", "2.0"},
+                             {"3 seconds", "3.0"},
+                             {"5 seconds (smoothest)", "5.0"}})
+        ->setTooltip("How much video to keep ready. Lower is closer to live "
+                     "but may pause to load on slow connections.")
+        ->conditionallyEnabledBy(s.streamPlayerLatencyReducer)
+        ->addTo(*view);
+
+    SettingWidget::dropdown("Fastest catch-up speed", s.streamPlayerMaxSpeed,
+                            {{"1.05x (hardly noticeable)", "1.05"},
+                             {"1.10x", "1.10"},
+                             {"1.15x", "1.15"},
+                             {"1.25x", "1.25"},
+                             {"1.50x (catches up quickest)", "1.50"}})
+        ->setTooltip("How fast it may play while catching up.")
+        ->conditionallyEnabledBy(s.streamPlayerLatencyReducer)
+        ->addTo(*view);
+
+    SettingWidget::dropdown("Skip ahead when this far behind",
+                            s.streamPlayerJumpBehind,
+                            {{"Never", "0"},
+                             {"5 seconds", "5"},
+                             {"6 seconds", "6"},
+                             {"10 seconds", "10"},
+                             {"20 seconds", "20"},
+                             {"30 seconds", "30"}})
+        ->setTooltip("Instead of speeding up for a long time, jump straight "
+                     "back to live when the stream is this far behind (for "
+                     "example after pausing). After the stream stops to load, "
+                     "it always jumps back to your target right away.")
+        ->conditionallyEnabledBy(s.streamPlayerLatencyReducer)
+        ->addTo(*view);
+
+    SettingWidget::checkbox("Show buffer and speed", s.streamPlayerShowStats)
+        ->setTooltip("Show how much video is buffered and the playback speed "
+                     "under the video.")
+        ->addTo(*view);
+
     view->addTitle("Chat recording");
     view->addWidget(
         makeChatRecordingSettings(this),

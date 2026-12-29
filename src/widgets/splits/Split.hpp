@@ -141,6 +141,7 @@ protected:
     void keyReleaseEvent(QKeyEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void enterEvent(QEnterEvent * /*event*/) override;
+    bool event(QEvent *event) override;
     void leaveEvent(QEvent *event) override;
 
     void dragEnterEvent(QDragEnterEvent *event) override;
@@ -151,6 +152,10 @@ private:
     AutoModReviewBar *ensureAutoModReviewBar();
     SplitOverlay *ensureOverlay();
     SplitInput *ensureInput();
+    /// Shows the player in place of the chat in a stream split
+    void updateStreamPlayer();
+    QPointer<QWidget> streamPlayer_;
+    const Channel *streamPlayerFor_ = nullptr;
     /// Puts the chat box above or below the chat, as the Layout page says
     void placeInput();
     void applyScaleToLazyChild(BaseWidget *widget) const;

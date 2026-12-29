@@ -1393,6 +1393,8 @@ void WindowManager::encodeChannel(IndirectChannel channel, QJsonObject &obj)
                 obj.insert("eventsKind",
                            events->kind() == ChannelEventsKind::Activity
                                ? "activity"
+                           : events->kind() == ChannelEventsKind::Stream
+                               ? "stream"
                                : "modActions");
                 if (auto spec =
                         activityfeed::Feed::sourceSpec(events->source()))
