@@ -305,14 +305,19 @@ QString formatStreamThumbnail(const QString &thumbnail, bool limitSize = false)
            u"\"><br>";
 }
 
-QString formatYouTubeTooltip(const QString &title, const QString &thumbnail)
+QString formatYouTubeTooltip(const QString &title, const QString &thumbnail,
+                             const QString &viewers)
 {
     const auto escapedTitle = title.toHtmlEscaped();
     const auto titleLine = escapedTitle.isEmpty()
                                ? QString{}
                                : escapedTitle + QStringLiteral("<br><br>");
+    const auto viewerLine =
+        viewers.isEmpty() ? QString{}
+                          : QStringLiteral("<br>") + viewers.toHtmlEscaped();
     return u"<p style=\"text-align: center;\">" % titleLine %
-           formatStreamThumbnail(thumbnail, true) % u"Live on YouTube</p>";
+           formatStreamThumbnail(thumbnail, true) % u"Live on YouTube" %
+           viewerLine % u"</p>";
 }
 
 bool canUseFollowButtonForChannel(const TwitchChannel &channel)
@@ -2380,9 +2385,20 @@ void SplitHeader::updateChannelText()
                     .execute();
                 this->lastThumbnail_.restart();
             }
+            const auto viewerCount = youtubeChannel->viewerCount();
+            auto viewers = youtubeChannel->viewerCountText();
+            if (viewers.isEmpty() && viewerCount)
+            {
+                viewers =
+                    localizeNumbers(*viewerCount) + QStringLiteral(" watching");
+            }
             this->tooltipText_ =
-                formatYouTubeTooltip(streamTitle, this->thumbnail_);
+                formatYouTubeTooltip(streamTitle, this->thumbnail_, viewers);
             title += QStringLiteral(" (live)");
+            if (getSettings()->headerViewerCount && viewerCount)
+            {
+                title += u" - " % localizeNumbers(*viewerCount);
+            }
             if (getSettings()->headerStreamTitle && !streamTitle.isEmpty())
             {
                 title += u" - " % streamTitle.simplified();

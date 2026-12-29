@@ -441,19 +441,27 @@ void YouTubeChatServer::processResolveQueue()
                 }
                 if (!result)
                 {
-                    current->applyResolutionError(result.error());
                     if (!YouTubeApi::isConfigured())
                     {
+                        current->applyResolutionError(result.error());
                         return;
                     }
+                    // YouTube can be slow to answer. Keep trying
+                    // (2s, 4s, 8s, 16s, 32s, then every minute) instead of
+                    // giving up after three tries, and don't show an error
+                    // for a single slow answer.
                     auto &failures = self->resolveFailures_[source];
-                    failures = std::min<std::uint8_t>(failures + 1, 4);
-                    if (failures <= 3)
+                    failures = std::min<std::uint8_t>(failures + 1, 6);
+                    if (failures >= 2)
                     {
-                        const auto delay = std::chrono::seconds(
-                            1 << static_cast<unsigned>(failures));
-                        self->scheduleResolve(current, delay);
+                        current->applyResolutionError(result.error());
                     }
+                    const auto delay =
+                        failures >= 6
+                            ? std::chrono::seconds(60)
+                            : std::chrono::seconds(
+                                  1 << static_cast<unsigned>(failures));
+                    self->scheduleResolve(current, delay);
                     return;
                 }
                 self->resolveFailures_.erase(source);
@@ -693,7 +701,33 @@ void YouTubeChatServer::startInnertubeSession(const QString &videoID,
             }
         },
         entry.deduper);
+    entry.innertubeSession->setMetadataCallback(
+        [self = QPointer(this), liveChatID](YouTubeLiveMetadata metadata) {
+            if (self)
+            {
+                self->fanOutMetadata(liveChatID, metadata);
+            }
+        });
     entry.innertubeSession->start();
+}
+
+void YouTubeChatServer::fanOutMetadata(const QString &liveChatID,
+                                       const YouTubeLiveMetadata &metadata)
+{
+    auto it = this->sessions_.find(liveChatID);
+    if (it == this->sessions_.end())
+    {
+        return;
+    }
+    this->prune(it->second);
+    const auto channels = it->second.channels;
+    for (const auto &weak : channels)
+    {
+        if (auto channel = weak.lock())
+        {
+            channel->applyLiveMetadata(metadata);
+        }
+    }
 }
 
 void YouTubeChatServer::startRelaySession(const QString &liveChatID,
@@ -896,7 +930,9 @@ void YouTubeChatServer::sessionState(const QString &liveChatID,
                                         std::chrono::minutes(2));
     }
 
-    if (!fromRelay &&
+    // Without a relay server there's nothing to fall back to,
+    // so a failed direct read just finds the chat again below
+    if (!fromRelay && YouTubeApi::isRelayConfigured() &&
         (state == YouTubeLiveChatSession::State::RefreshRequired ||
          state == YouTubeLiveChatSession::State::Failed))
     {

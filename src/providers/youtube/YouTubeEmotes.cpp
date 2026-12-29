@@ -1,6 +1,7 @@
 #include "providers/youtube/YouTubeEmotes.hpp"
 
 #include "messages/Image.hpp"
+#include "providers/youtube/YouTubeNetwork.hpp"
 #include "providers/youtube/YouTubeTypes.hpp"
 #include "util/QStringHash.hpp"
 
@@ -42,12 +43,13 @@ using namespace Qt::Literals::StringLiterals;
 
 constexpr qsizetype MAX_HTML_BYTES = 4 * 1024 * 1024;
 constexpr std::size_t MAX_CACHE_ENTRIES = 24;
-constexpr std::size_t MAX_IN_FLIGHT = 4;
+constexpr std::size_t MAX_IN_FLIGHT = 6;
 constexpr std::size_t MAX_JSON_NODES = 100'000;
 constexpr std::size_t MAX_EMOTES = 512;
 constexpr std::size_t MAX_SHORTCUTS = 2'048;
 constexpr int MAX_JSON_DEPTH = 64;
-constexpr int REQUEST_TIMEOUT_MS = 8'000;
+// The page is large; 8 seconds was often too short
+constexpr int REQUEST_TIMEOUT_MS = 20'000;
 constexpr auto FAILURE_CACHE_TTL = std::chrono::minutes(2);
 
 constexpr auto YOUTUBE_USER_AGENT =
@@ -211,12 +213,9 @@ LoaderState &loaderState()
 
 QNetworkAccessManager *networkManager()
 {
-    auto &state = loaderState();
-    if (!state.manager)
-    {
-        state.manager = new QNetworkAccessManager(QCoreApplication::instance());
-    }
-    return state.manager;
+    // Shared with finding live streams, so both can be reset
+    // together when YouTube stops answering
+    return youtube::pageNetwork();
 }
 
 std::shared_ptr<const EmoteMap> makeGlobalEmotes()
@@ -656,7 +655,8 @@ void collectEmojiObject(const QJsonObject &object, EmoteMap &emotes,
     QSet<QString> seenShortcuts;
     for (const auto &value : object.value(u"shortcuts"_s).toArray())
     {
-        if (shortcuts.size() >= MAX_SHORTCUTS - emotes.size())
+        if (static_cast<std::size_t>(shortcuts.size()) >=
+            MAX_SHORTCUTS - static_cast<std::size_t>(emotes.size()))
         {
             break;
         }
@@ -929,6 +929,13 @@ void startLoad(const QString &videoID)
             else if (reply->error() != QNetworkReply::NoError)
             {
                 parsed.error = u"YouTube's live chat page could not be loaded."_s;
+            }
+            if (requestState->timedOut ||
+                (!requestState->rejected &&
+                 reply->error() != QNetworkReply::NoError))
+            {
+                // Start the next try on fresh connections
+                youtube::resetPageNetwork();
             }
             finishLoad(videoID, std::move(parsed));
             reply->deleteLater();

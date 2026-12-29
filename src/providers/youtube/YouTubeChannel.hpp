@@ -4,6 +4,7 @@
 #include "common/ChannelChatters.hpp"
 #include "messages/Emote.hpp"
 #include "providers/youtube/YouTubeApi.hpp"
+#include "providers/youtube/YouTubeTypes.hpp"
 
 #include <pajlada/signals/signal.hpp>
 #include <QUrl>
@@ -47,6 +48,11 @@ public:
     const QString &videoID() const;
     const QString &liveChatID() const;
     const QString &streamTitle() const;
+    /// Current viewers, if YouTube has told us
+    std::optional<qint64> viewerCount() const;
+    /// Like "1,234 watching now"
+    const QString &viewerCountText() const;
+    void applyLiveMetadata(const YouTubeLiveMetadata &metadata);
     std::shared_ptr<const EmoteMap> youtubeEmotes() const;
     EmotePtr youtubeEmote(QStringView shortcut) const;
 
@@ -69,6 +75,12 @@ public:
     bool canUseModerationTools() const;
 
     bool canModerateTarget(const YouTubeAuthor &author) const;
+
+    /// Like Twitch's "Monitor" (low trust), but kept on this
+    /// computer only: the user's messages get a "Monitored user" label and
+    /// the low trust highlight. Nobody else sees it
+    bool isMonitoredUser(const QString &userChannelID) const;
+    void setMonitoredUser(const QString &userChannelID, bool monitored);
 
     pajlada::Signals::NoArgSignal liveStatusChanged;
     pajlada::Signals::NoArgSignal streamDataChanged;
@@ -97,6 +109,18 @@ private:
     using AuthenticationFailure = std::function<void(const QString &error)>;
 
     void addLoginMessage();
+    /// YouTube's web chat only says "a moderator removed
+    /// messages". For moderators and owners, YouTube's API says who did it
+    /// and whether it was a timeout or a ban, so look it up and replace the
+    /// notice
+    void requestModerationDetails(const QString &targetChannelID);
+    void requestDeletionDetails(const QString &messageID);
+    void lookUpModerationDetails();
+    /// "<mod> deleted a message from <user>: <text>", from the API's event
+    void addDeletionNotice(const YouTubeMessage &deletion);
+    std::unordered_set<QString> moderationLookupTargets_;
+    std::unordered_set<QString> moderationLookupDeletions_;
+    bool moderationLookupScheduled_ = false;
     void withAccessToken(AuthenticatedAction action,
                          AuthenticationFailure failure = {});
     void loadCustomEmotes();
@@ -109,6 +133,8 @@ private:
                             const QString &error);
     void failAllPendingMessages(const QString &error);
     QString displayNameForUser(const QString &channelID) const;
+    /// Tracks pins and polls. Returns false if the event shouldn't be shown
+    bool prepareBannerEvent(YouTubeMessage &source);
     void disableMessagesForBan(const QString &channelID);
     void restoreMessagesForUser(const QString &channelID);
     void rejectModerationAccess(const YouTubeApiError &error);
@@ -122,12 +148,26 @@ private:
     QString videoID_;
     QString liveChatID_;
     QString streamTitle_;
+    std::optional<qint64> viewerCount_;
+    QString viewerCountText_;
+    /// Pinned banners we've shown, so we only announce matching unpins
+    std::unordered_set<QString> pinnedBannerIDs_;
+    struct ActivePoll {
+        QString id;
+        YouTubePoll poll;
+    };
+    std::optional<ActivePoll> activePoll_;
     YouTubeReadTransport readTransport_ = YouTubeReadTransport::Relay;
     std::shared_ptr<const EmoteMap> youtubeEmotes_ = EMPTY_EMOTE_MAP;
     bool live_ = false;
     bool liveStatusKnown_ = false;
     bool connected_ = false;
     bool everConnected_ = false;
+    /// YouTube's chat session expires about once an hour and is
+    /// renewed within seconds. The "disconnected" notice waits a bit so
+    /// these quick renewals don't show up in chat.
+    bool disconnectNoticePending_ = false;
+    std::uint64_t disconnectNoticeGeneration_ = 0;
     bool observedMod_ = false;
     bool observedOwner_ = false;
     bool selfRoleKnown_ = false;
@@ -136,6 +176,7 @@ private:
 
     std::uint64_t moderationGeneration_ = 0;
     bool resolutionErrorShown_ = false;
+    bool reconnectNoticePending_ = false;
     bool offlineNoticeShown_ = false;
     bool chatEndedMessageSeen_ = false;
     bool initialResolutionNoticeShown_ = false;

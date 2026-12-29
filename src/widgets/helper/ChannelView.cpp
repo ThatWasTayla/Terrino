@@ -476,6 +476,18 @@ void openYouTubeExternalUrl(const QString &url)
     }
 }
 
+/// The channel's page, or their @handle's page if that's all we know
+QString youtubeAuthorUrl(const YouTubeAuthor &author)
+{
+    if (author.channelId.isEmpty() && !author.handle.isEmpty())
+    {
+        return u"https://www.youtube.com/@"_s +
+               QString::fromUtf8(QUrl::toPercentEncoding(
+                   visibleYouTubeName(author.handle).remove(u'@')));
+    }
+    return youtubeChannelUrl(author.channelId);
+}
+
 YouTubeAuthor youtubeAuthorForUserLink(const MessagePtr &message,
                                        const Link &link)
 {
@@ -493,7 +505,37 @@ YouTubeAuthor youtubeAuthorForUserLink(const MessagePtr &message,
     }
     else
     {
-        linkedChannelID = message->userID;
+        // An @mention names someone else. Find who, by the handles and names
+        // seen in this chat
+        const auto plain = [](const QString &value) {
+            auto name = visibleYouTubeName(value).trimmed();
+            while (name.startsWith(u'@'))
+            {
+                name.remove(0, 1);
+            }
+            return name;
+        };
+        const auto name = plain(link.value);
+        const auto isSender = [&](const QString &value) {
+            return plain(value).compare(name, Qt::CaseInsensitive) == 0;
+        };
+        if (name.isEmpty() || isSender(message->loginName) ||
+            isSender(message->displayName))
+        {
+            linkedChannelID = message->userID;
+        }
+        else if (const auto mentioned =
+                     YouTubeMessageBuilder::cachedAuthorForName(
+                         message->channelName, name))
+        {
+            linkedChannelID = mentioned->channelId;
+        }
+        else
+        {
+            // Someone not seen in this chat yet: no channel ID to open
+            author.handle = name;
+            return author;
+        }
     }
 
     if (linkedChannelID == message->userID)
@@ -8197,7 +8239,7 @@ void ChannelView::addUsernameContextMenuItems(
         const auto author =
             youtubeAuthorForUserLink(message, hoveredElement->getLink());
         const auto handle = visibleYouTubeName(author.handle);
-        const auto channelUrl = youtubeChannelUrl(author.channelId);
+        const auto channelUrl = youtubeAuthorUrl(author);
 
         menu->addSeparator();
         menu->addAction("View YouTube &profile", [this, message, author] {
@@ -8395,9 +8437,18 @@ void ChannelView::hideEvent(QHideEvent * /*event*/)
 void ChannelView::showYouTubeUserPopup(const MessagePtr &message,
                                        const YouTubeAuthor &author)
 {
-    if (message == nullptr || message->platform != MessagePlatform::YouTube ||
-        author.channelId.isEmpty())
+    if (message == nullptr || message->platform != MessagePlatform::YouTube)
     {
+        return;
+    }
+    if (author.channelId.isEmpty())
+    {
+        // A mention of someone not seen in this chat. Their YouTube page is
+        // the only place to look them up
+        if (!author.handle.isEmpty())
+        {
+            openYouTubeExternalUrl(youtubeAuthorUrl(author));
+        }
         return;
     }
     if (!this->split_)
@@ -8676,7 +8727,7 @@ void ChannelView::handleLinkClick(QMouseEvent *event, const Link &link,
                 const auto author = youtubeAuthorForUserLink(message, link);
                 if (event->button() == Qt::MiddleButton)
                 {
-                    openYouTubeExternalUrl(youtubeChannelUrl(author.channelId));
+                    openYouTubeExternalUrl(youtubeAuthorUrl(author));
                 }
                 else
                 {

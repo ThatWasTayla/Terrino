@@ -744,6 +744,8 @@ set(SOURCE_FILES
         providers/youtube/YouTubeInnertubeParser.hpp
         providers/youtube/YouTubeInnertubeSession.cpp
         providers/youtube/YouTubeInnertubeSession.hpp
+        providers/youtube/YouTubeNetwork.cpp
+        providers/youtube/YouTubeNetwork.hpp
         providers/youtube/YouTubeLiveChatSession.cpp
         providers/youtube/YouTubeLiveChatSession.hpp
         providers/youtube/YouTubeMessageBuilder.cpp

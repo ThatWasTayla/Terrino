@@ -625,7 +625,10 @@ void MessageLayout::addLabels(MessageLayoutContainer &container) const
     }
     else if (flags.has(MessageFlag::MonitoredMessage))
     {
-        labels.emplace_back(u"\u26A0 Monitored suspicious user"_s,
+        // On YouTube it's you who monitors them, on this computer
+        labels.emplace_back(this->message_->platform == MessagePlatform::YouTube
+                                ? u"\u26A0 Monitored user"_s
+                                : u"\u26A0 Monitored suspicious user"_s,
                             *colors.color(ColorType::LowTrustHighlight));
     }
 

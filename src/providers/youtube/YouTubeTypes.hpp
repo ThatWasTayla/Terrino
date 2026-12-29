@@ -33,6 +33,21 @@ enum class YouTubeMessageKind : std::uint8_t {
     AuthorMessagesDeleted,
     ChatEnded,
     Ignored,
+    /// "Slow mode is on" and similar chat setting changes
+    ModeChange,
+    /// A message pinned to the top of chat. id is the banner's action ID
+    Pinned,
+    /// Another channel sent its viewers here
+    Raid,
+    /// A poll was shown. id is the poll's panel or banner ID
+    Poll,
+    /// New vote counts for a poll that's already shown
+    PollUpdate,
+    /// A pinned message, poll or other banner was taken down. id is its ID
+    PanelClosed,
+    /// YouTube's own notice about a moderation step, e.g.
+    /// "<mod> hid <user> from the channel" (liveChatModerationMessageRenderer)
+    ModerationNotice,
 };
 
 enum class YouTubeBanKind : std::uint8_t {
@@ -90,6 +105,27 @@ struct YouTubeMessageRun {
     bool customEmoji = false;
 };
 
+struct YouTubePollChoice {
+    QString text;
+    /// Like "42%". Empty when YouTube didn't send results
+    QString percentage;
+};
+
+struct YouTubePoll {
+    QString question;
+    /// Like "Channel name • 12 votes"
+    QString metadata;
+    std::vector<YouTubePollChoice> choices;
+};
+
+/// Viewer count and title from YouTube's live metadata
+struct YouTubeLiveMetadata {
+    QString title;
+    std::optional<qint64> viewerCount;
+    /// Like "1,234 watching now"
+    QString viewerCountText;
+};
+
 [[nodiscard]] bool shouldJoinYouTubeMessageRuns(
     const YouTubeMessageRun &left, const YouTubeMessageRun &right) noexcept;
 
@@ -111,6 +147,7 @@ struct YouTubeMessage {
     QDateTime publishedAt;
     YouTubeAuthor author;
     std::optional<YouTubeBanDetails> ban;
+    std::optional<YouTubePoll> poll;
 
     QString targetMessageID;
     QString targetAuthorChannelID;
@@ -122,12 +159,19 @@ struct YouTubeMessage {
 
     bool historical = false;
 
+    /// Set on a stored chat message after a moderator deleted it, so its
+    /// original text can still be shown when chat is replayed
+    bool deletedByModerator = false;
+
     [[nodiscard]] bool isIgnored() const noexcept
     {
         return this->kind == YouTubeMessageKind::Ignored;
     }
 
     [[nodiscard]] bool isUserChatMessage() const noexcept;
+    /// A deletion by the message's own author ("[message
+    /// retracted]" on YouTube), not by a moderator
+    [[nodiscard]] bool isRetraction() const;
 };
 
 class YouTubeMessageDeduper

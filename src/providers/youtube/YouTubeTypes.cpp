@@ -642,6 +642,8 @@ YouTubeMessage parseYouTubeMessage(const QJsonObject &object)
                              .toObject()
                              .value(QStringLiteral("deletedMessageId"))
                              .toString();
+            // YouTube's own words for it in chat
+            message.text = QStringLiteral("[message deleted]");
         }
         else if (sourceType == QStringLiteral("messageRetractedEvent"))
         {
@@ -650,6 +652,7 @@ YouTubeMessage parseYouTubeMessage(const QJsonObject &object)
                     .toObject()
                     .value(QStringLiteral("retractedMessageId"))
                     .toString();
+            message.text = QStringLiteral("[message retracted]");
         }
 
         if (message.id.isEmpty())
@@ -695,6 +698,13 @@ YouTubeMessage parseYouTubeMessage(const QJsonObject &object)
     }
 
     return message;
+}
+
+bool YouTubeMessage::isRetraction() const
+{
+    return this->kind == YouTubeMessageKind::Tombstone &&
+           this->text.contains(QStringLiteral("retracted"),
+                               Qt::CaseInsensitive);
 }
 
 bool YouTubeMessage::isUserChatMessage() const noexcept
@@ -758,8 +768,11 @@ YouTubeReplayBuffer::YouTubeReplayBuffer(std::size_t limit)
 
 void YouTubeReplayBuffer::append(YouTubeMessage message)
 {
-    if (this->limit_ == 0 || message.isIgnored())
+    if (this->limit_ == 0 || message.isIgnored() ||
+        message.kind == YouTubeMessageKind::PollUpdate)
     {
+        // Poll updates can arrive every few seconds and would push chat
+        // messages out of the replay
         return;
     }
 
@@ -772,14 +785,28 @@ void YouTubeReplayBuffer::append(YouTubeMessage message)
         const auto existing = this->byID_.find(targetID);
         if (existing != this->byID_.end())
         {
+            auto *stored = existing->second.first;
+            if (message.kind == YouTubeMessageKind::Tombstone &&
+                stored->message.isUserChatMessage())
+            {
+                // Keep the original text. The channel decides whether to show
+                // it or a deletion notice
+                stored->message.deletedByModerator = true;
+                return;
+            }
             if (message.kind == YouTubeMessageKind::Tombstone ||
+                message.kind == YouTubeMessageKind::PanelClosed ||
                 message.replacesExisting)
             {
-                auto *stored = existing->second.first;
                 const auto sequence = stored->sequence;
+                const bool wasDeleted = stored->message.deletedByModerator;
                 this->removeID(*stored);
                 *stored = this->store(std::move(message));
                 stored->sequence = sequence;
+                if (wasDeleted && stored->message.isUserChatMessage())
+                {
+                    stored->message.deletedByModerator = true;
+                }
                 this->addID(*stored);
             }
             return;

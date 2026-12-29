@@ -812,6 +812,37 @@ void GeneralPage::initLayout(GeneralPageView &layout)
 
     SettingWidget::colorButton("Line color", s.lastMessageColor)->addTo(layout);
 
+    layout.addTitle("YouTube");
+    SettingWidget::checkbox("Show what deleted YouTube messages said",
+                            s.youtubeShowDeletedMessages)
+        ->setTooltip(
+            "When enabled, a YouTube message deleted by a moderator stays in "
+            "chat greyed out, like deleted Twitch messages, instead of being "
+            "replaced with \"A YouTube message was deleted\". Messages "
+            "deleted before Terrino received them can't be shown.")
+        ->addTo(layout);
+
+    SettingWidget::checkbox("Show pinned messages in chat",
+                            s.youtubeShowPinnedMessages)
+        ->setTooltip("Adds a line to chat when a YouTube message is pinned "
+                     "or unpinned.")
+        ->addTo(layout);
+
+    SettingWidget::checkbox("Show polls in chat", s.youtubeShowPolls)
+        ->setTooltip("Adds a line to chat when a YouTube poll starts, and "
+                     "another with the results when it ends.")
+        ->addTo(layout);
+
+    SettingWidget::checkbox("Show chat mode changes", s.youtubeShowModeChanges)
+        ->setTooltip("Adds a line to chat when slow mode, members-only mode "
+                     "or other chat settings change.")
+        ->addTo(layout);
+
+    SettingWidget::checkbox("Show raids", s.youtubeShowRaids)
+        ->setTooltip("Adds a highlighted line to chat when another channel "
+                     "sends its viewers here.")
+        ->addTo(layout);
+
     layout.addTitle("Emotes");
 
     SettingWidget::checkbox("Enable", s.enableEmoteImages)->addTo(layout);

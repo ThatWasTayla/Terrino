@@ -512,6 +512,11 @@ bool shouldHideCommand(const CommandItem &item, bool hideUnavailable,
 
     if (isYouTubeChannel)
     {
+        if (command == "/monitor" || command == "/unmonitor")
+        {
+            // Kept on this computer, so anyone can use them on YouTube
+            return false;
+        }
         if (youtubeModerationCommands().contains(command))
         {
             return hideUnavailable && !hasCurrentAccountModRights;

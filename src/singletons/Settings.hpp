@@ -1191,6 +1191,21 @@ public:
     BoolSetting showHypeTrainBar{"/terrino/hypeTrain/showBar", true};
     BoolSetting showHypeTrainMessages{"/terrino/hypeTrain/showMessages", true};
 
+    /// Keep the text of YouTube messages a moderator deleted, greyed out like
+    /// deleted Twitch messages, instead of replacing it with a notice
+    BoolSetting youtubeShowDeletedMessages{
+        "/terrino/youtube/showDeletedMessages", true};
+    BoolSetting youtubeShowPinnedMessages{"/terrino/youtube/showPinnedMessages",
+                                          true};
+    BoolSetting youtubeShowPolls{"/terrino/youtube/showPolls", true};
+    BoolSetting youtubeShowModeChanges{"/terrino/youtube/showModeChanges",
+                                       true};
+    BoolSetting youtubeShowRaids{"/terrino/youtube/showRaids", true};
+    /// YouTube users you monitor, as "<streamer channel ID> <user channel
+    /// ID>". Kept only on this computer
+    ChatterinoSetting<std::vector<QString>> youtubeMonitoredUsersSetting = {
+        "/terrino/youtube/monitoredUsers"};
+
     /// Stream player (libmpv)
     /// Quality: source, 1080p, 720p, 480p, 360p, 160p or audio
     QStringSetting streamPlayerQuality{"/terrino/player/quality", "source"};

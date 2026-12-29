@@ -7,6 +7,7 @@
 #include "Application.hpp"
 #include "common/QLogging.hpp"
 #include "controllers/accounts/AccountController.hpp"
+#include "controllers/commands/builtin/youtube/ModerationActions.hpp"
 #include "controllers/commands/Command.hpp"
 #include "controllers/commands/CommandContext.hpp"
 #include "controllers/commands/CommandController.hpp"
@@ -172,6 +173,11 @@ namespace chatterino::commands {
 
 QString monitorUser(const CommandContext &ctx)
 {
+    if (ctx.youtubeChannel != nullptr)
+    {
+        return doYouTubeMonitor(ctx, true);
+    }
+
     const auto command = QStringLiteral("/monitor");
     const auto usage = QStringLiteral(
         R"(Usage: "/monitor <username>" - Mark a user as monitored.)");
@@ -194,6 +200,11 @@ QString restrictUser(const CommandContext &ctx)
 
 QString unmonitorUser(const CommandContext &ctx)
 {
+    if (ctx.youtubeChannel != nullptr)
+    {
+        return doYouTubeMonitor(ctx, false);
+    }
+
     const auto command = QStringLiteral("/unmonitor");
     const auto usage = QStringLiteral(
         R"(Usage: "/unmonitor <username>" - Remove a user from suspicious treatment.)");
