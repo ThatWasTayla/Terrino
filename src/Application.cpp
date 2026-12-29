@@ -75,6 +75,7 @@
 #include "singletons/Logging.hpp"
 #include "singletons/Paths.hpp"
 #include "singletons/Settings.hpp"
+#include "singletons/SolrinoAutoOpen.hpp"
 #include "singletons/StreamerMode.hpp"
 #include "singletons/Theme.hpp"
 #include "singletons/Toasts.hpp"
@@ -431,6 +432,7 @@ int Application::run()
     if (!this->args_.isFramelessEmbed)
     {
         this->windows->getMainWindow().show();
+        startSolrinoAutoOpen();
     }
 
     QTimer::singleShot(2500, qApp, [] {

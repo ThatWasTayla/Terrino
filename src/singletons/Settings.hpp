@@ -1488,6 +1488,17 @@ public:
     void enableAutoTranslateChannel(const QString &channelName);
     void disableAutoTranslateChannel(const QString &channelName);
 
+    // From Chillerino: open tabs when channels go live
+    /// Also open the stream in the default browser (Chrome, Brave, ...)
+    BoolSetting solrinoAutoOpenBrowser{"/chillerino/autoOpen/browser", true};
+    /// Twitch channels to open a tab for when they go live
+    ChatterinoSetting<QStringList> solrinoAutoOpenChannels = {
+        "/chillerino/autoOpen/channels", {}};
+    BoolSetting solrinoAutoOpenSwitch{"/chillerino/autoOpen/switch", false};
+    /// Channels from the list above whose tab closes when they go offline
+    ChatterinoSetting<QStringList> solrinoAutoCloseChannels = {
+        "/chillerino/autoOpen/closeWhenOffline", {}};
+
     BoolSetting allowPopupResize = {"/moltorino/appearance/allowPopupResize",
                                     false};
     BoolSetting continuousSplitBackground = {
