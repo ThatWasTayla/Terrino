@@ -71,13 +71,13 @@
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "providers/twitch/TwitchUsers.hpp"
+#include "singletons/AutoOpenTabs.hpp"
 #include "singletons/CrashHandler.hpp"
 #include "singletons/Fonts.hpp"
 #include "singletons/helper/LoggingChannel.hpp"
 #include "singletons/Logging.hpp"
 #include "singletons/Paths.hpp"
 #include "singletons/Settings.hpp"
-#include "singletons/SolrinoAutoOpen.hpp"
 #include "singletons/StreamerMode.hpp"
 #include "singletons/Theme.hpp"
 #include "singletons/Toasts.hpp"
@@ -431,7 +431,7 @@ int Application::run()
     if (!this->args_.isFramelessEmbed)
     {
         this->windows->getMainWindow().show();
-        startSolrinoAutoOpen();
+        startAutoOpenTabs();
     }
 
     QTimer::singleShot(2500, qApp, [] {

@@ -7,8 +7,8 @@
 #include "Application.hpp"
 #include "controllers/notifications/NotificationController.hpp"
 #include "controllers/notifications/NotificationModel.hpp"
+#include "singletons/AutoOpenTabs.hpp"
 #include "singletons/Settings.hpp"
-#include "singletons/SolrinoAutoOpen.hpp"
 #include "singletons/Toasts.hpp"
 #include "util/LayoutCreator.hpp"
 #include "util/Twitch.hpp"
@@ -55,7 +55,7 @@ NotificationPage::NotificationPage()
                     "go live");
                 QObject::connect(autoOpen.getElement(), &QPushButton::clicked,
                                  this, [this] {
-                                     showSolrinoAutoOpenDialog(this);
+                                     showAutoOpenTabsDialog(this);
                                  });
                 autoOpen->setSizePolicy(QSizePolicy::Maximum,
                                         QSizePolicy::Preferred);

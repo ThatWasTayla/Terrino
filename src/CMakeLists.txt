@@ -765,8 +765,8 @@ set(SOURCE_FILES
         singletons/Resources.hpp
         singletons/Settings.cpp
         singletons/Settings.hpp
-        singletons/SolrinoAutoOpen.cpp
-        singletons/SolrinoAutoOpen.hpp
+        singletons/AutoOpenTabs.cpp
+        singletons/AutoOpenTabs.hpp
         singletons/StreamerMode.cpp
         singletons/StreamerMode.hpp
         singletons/Theme.cpp

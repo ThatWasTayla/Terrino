@@ -1,4 +1,4 @@
-#include "singletons/SolrinoAutoOpen.hpp"
+#include "singletons/AutoOpenTabs.hpp"
 
 #include "Application.hpp"
 #include "common/Channel.hpp"
@@ -67,7 +67,7 @@ QHash<QString, int> &offlineChecks()
 
 bool closesWhenOffline(const QString &login)
 {
-    for (const auto &name : getSettings()->solrinoAutoCloseChannels.getValue())
+    for (const auto &name : getSettings()->autoCloseChannels.getValue())
     {
         if (name.trimmed().compare(login, Qt::CaseInsensitive) == 0)
         {
@@ -109,7 +109,7 @@ void closeTabs(const QString &login)
 QStringList chosenChannels()
 {
     QStringList channels;
-    for (const auto &name : getSettings()->solrinoAutoOpenChannels.getValue())
+    for (const auto &name : getSettings()->autoOpenChannels.getValue())
     {
         const auto login = name.trimmed().toLower();
         if (!login.isEmpty() && !channels.contains(login))
@@ -129,7 +129,7 @@ bool isOpen(const QString &login)
 void openTab(const QString &login)
 {
     auto &notebook = getApp()->getWindows()->getMainWindow().getNotebook();
-    const bool jump = getSettings()->solrinoAutoOpenSwitch;
+    const bool jump = getSettings()->autoOpenSwitchToTab;
     auto *page = notebook.addPage(jump);
     if (page == nullptr)
     {
@@ -174,7 +174,7 @@ void check()
                 {
                     openTab(login);
                 }
-                if (getSettings()->solrinoAutoOpenBrowser && checkedOnce())
+                if (getSettings()->autoOpenInBrowser && checkedOnce())
                 {
                     // The system's default browser, whatever it is
                     QDesktopServices::openUrl(
@@ -215,7 +215,7 @@ void check()
 
 }  // namespace
 
-void startSolrinoAutoOpen()
+void startAutoOpenTabs()
 {
     auto *timer = new QTimer(qApp);
     QObject::connect(timer, &QTimer::timeout, qApp, [] {
@@ -227,7 +227,7 @@ void startSolrinoAutoOpen()
     });
 }
 
-void showSolrinoAutoOpenDialog(QWidget *parent)
+void showAutoOpenTabsDialog(QWidget *parent)
 {
     auto *dialog = new QDialog(parent);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
@@ -271,12 +271,12 @@ void showSolrinoAutoOpenDialog(QWidget *parent)
 
     auto *jump =
         new QCheckBox(QStringLiteral("Switch to the tab when it opens"));
-    jump->setChecked(getSettings()->solrinoAutoOpenSwitch);
+    jump->setChecked(getSettings()->autoOpenSwitchToTab);
     layout->addWidget(jump);
 
     auto *browser =
         new QCheckBox(QStringLiteral("Also open the stream in my browser"));
-    browser->setChecked(getSettings()->solrinoAutoOpenBrowser);
+    browser->setChecked(getSettings()->autoOpenInBrowser);
     layout->addWidget(browser);
 
     auto *buttons =
@@ -308,31 +308,31 @@ void showSolrinoAutoOpenDialog(QWidget *parent)
     });
     QObject::connect(buttons, &QDialogButtonBox::rejected, dialog,
                      &QDialog::reject);
-    QObject::connect(
-        buttons, &QDialogButtonBox::accepted, dialog,
-        [dialog, list, jump, browser] {
-            QStringList channels;
-            QStringList closing;
-            for (int i = 0; i < list->count(); ++i)
-            {
-                const auto *item = list->item(i);
-                channels.push_back(item->text());
-                if (item->checkState() == Qt::Checked)
-                {
-                    closing.push_back(item->text());
-                }
-            }
-            getSettings()->solrinoAutoOpenChannels = channels;
-            getSettings()->solrinoAutoCloseChannels = closing;
-            getSettings()->solrinoAutoOpenSwitch = jump->isChecked();
-            getSettings()->solrinoAutoOpenBrowser = browser->isChecked();
-            getSettings()->requestSave();
-            dialog->accept();
-            // Check the new list soon, not in a minute
-            QTimer::singleShot(1000, qApp, [] {
-                check();
-            });
-        });
+    QObject::connect(buttons, &QDialogButtonBox::accepted, dialog,
+                     [dialog, list, jump, browser] {
+                         QStringList channels;
+                         QStringList closing;
+                         for (int i = 0; i < list->count(); ++i)
+                         {
+                             const auto *item = list->item(i);
+                             channels.push_back(item->text());
+                             if (item->checkState() == Qt::Checked)
+                             {
+                                 closing.push_back(item->text());
+                             }
+                         }
+                         getSettings()->autoOpenChannels = channels;
+                         getSettings()->autoCloseChannels = closing;
+                         getSettings()->autoOpenSwitchToTab = jump->isChecked();
+                         getSettings()->autoOpenInBrowser =
+                             browser->isChecked();
+                         getSettings()->requestSave();
+                         dialog->accept();
+                         // Check the new list soon, not in a minute
+                         QTimer::singleShot(1000, qApp, [] {
+                             check();
+                         });
+                     });
     dialog->show();
 }
 
