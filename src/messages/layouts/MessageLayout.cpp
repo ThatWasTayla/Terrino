@@ -859,7 +859,9 @@ MessagePaintResult MessageLayout::paint(const MessagePaintContext &ctx)
         this->message_->platform == MessagePlatform::AnyOrTwitch &&
         !this->message_->loginName.isEmpty() &&
         !this->message_->flags.hasAny(
-            {MessageFlag::System, MessageFlag::Whisper}) &&
+            {MessageFlag::System, MessageFlag::Whisper,
+             // The firehose has too many people to ask Twitch about
+             MessageFlag::DoNotLog}) &&
         LiveUserCache::instance().isLive(this->message_->loginName))
     {
         if (const auto name =

@@ -98,6 +98,8 @@ private:
         detail::AutoCheckedRadioButton *automod;
         QLabel *automodLabel;
         QLineEdit *automodChannel;
+        detail::AutoCheckedRadioButton *firehose;
+        QLabel *firehoseLabel;
 
         QLineEdit *kickName;
         QLineEdit *youtubeSource;

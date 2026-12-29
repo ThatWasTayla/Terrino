@@ -6004,7 +6004,9 @@ MessageElementFlags ChannelView::getFlags() const
                 getApp()->getTwitch()->getLiveChannel() ||
             this->underlyingChannel_ ==
                 getApp()->getTwitch()->getAutomodChannel() ||
-            isActivity)
+            isActivity ||
+            (this->underlyingChannel_ &&
+             this->underlyingChannel_->getType() == Channel::Type::Firehose))
         {
             flags.set(MessageElementFlag::ChannelName);
             flags.unset(MessageElementFlag::ChannelPointReward);
@@ -7358,6 +7360,7 @@ void ChannelView::mouseReleaseEvent(QMouseEvent *event)
                         break;
                     case Channel::Type::TwitchMentions:
                     case Channel::Type::TwitchActivity:
+                    case Channel::Type::Firehose:
                         openTwitchUsercard(layout->getMessage()->channelName,
                                            userName);
                         break;

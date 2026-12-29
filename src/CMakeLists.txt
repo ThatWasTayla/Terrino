@@ -482,6 +482,9 @@ set(SOURCE_FILES
         providers/ffz/FfzUtil.cpp
         providers/ffz/FfzUtil.hpp
 
+        providers/firehose/FirehoseChannel.cpp
+        providers/firehose/FirehoseChannel.hpp
+
         providers/ffzap/FfzApBadges.cpp
         providers/ffzap/FfzApBadges.hpp
         providers/irc/IrcConnection2.cpp

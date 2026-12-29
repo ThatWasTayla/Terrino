@@ -1676,6 +1676,9 @@ public:
     BoolSetting pingLowTrustHighlight{"/terrino/ping/highlights/lowTrust",
                                       false};
 
+    /// How many firehose messages to show a second
+    IntSetting firehoseMessagesPerSecond{"/terrino/firehose/perSecond", 10};
+
     BoolSetting allowPopupResize = {"/moltorino/appearance/allowPopupResize",
                                     false};
     BoolSetting continuousSplitBackground = {

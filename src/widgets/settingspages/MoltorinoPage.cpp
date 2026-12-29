@@ -1827,6 +1827,17 @@ MoltorinoPage::MoltorinoPage()
         });
     }
 
+    view->addTitle("Firehose");
+    view->addDescription(
+        "The Firehose split (Add split > Firehose) shows a live sample of "
+        "chat from all over Twitch, from catquery's firehose "
+        "(firehose.catquery.com). All of Twitch is "
+        "thousands of messages a second, so only some are shown.");
+    SettingWidget::intInput("Messages per second", s.firehoseMessagesPerSecond,
+                            {.min = 1, .max = 1000, .suffix = " / s"})
+        ->setTooltip("How many firehose messages to show each second.")
+        ->addTo(*view);
+
     view->addTitle("Translation");
     view->addDescription("Choose how Terrino translates messages.");
 

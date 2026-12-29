@@ -7,6 +7,7 @@
 #include "Application.hpp"
 #include "controllers/hotkeys/HotkeyController.hpp"
 #include "providers/bilibili/BilibiliChannel.hpp"
+#include "providers/firehose/FirehoseChannel.hpp"
 #include "providers/kick/KickChatServer.hpp"
 #include "providers/tiktok/TikTokChatServer.hpp"
 #include "providers/tiktok/TikTokTypes.hpp"
@@ -366,6 +367,23 @@ SelectChannelDialog::SelectChannelDialog(QWidget *parent)
     ui.automod->installEventFilter(&this->tabFilter_);
     ui.automodChannel->installEventFilter(&this->tabFilter_);
 
+    // Firehose
+    ui.firehose = new AutoCheckedRadioButton("Firehose");
+    layout->addWidget(ui.firehose);
+
+    ui.firehoseLabel = new QLabel("A live sample of chat from all over Twitch, "
+                                  "via firehose.catquery.com");
+    ui.firehoseLabel->setVisible(false);
+    ui.firehoseLabel->setWordWrap(true);
+    layout->addWidget(ui.firehoseLabel);
+
+    QObject::connect(ui.firehose, &AutoCheckedRadioButton::toggled, this,
+                     [this](bool enabled) {
+                         this->ui_.firehoseLabel->setVisible(enabled);
+                     });
+
+    ui.firehose->installEventFilter(&this->tabFilter_);
+
     layout->addStretch(1);
 
     ui.notebook->addPage(ui.twitchPage, "Twitch");
@@ -721,6 +739,11 @@ void SelectChannelDialog::setSelectedChannel(
             this->ui_.whispers->setFocus();
         }
         break;
+        case Channel::Type::Firehose: {
+            this->ui_.channelAnonymous->setChecked(false);
+            this->ui_.firehose->setFocus();
+        }
+        break;
         case Channel::Type::TwitchLive: {
             this->ui_.channelAnonymous->setChecked(false);
             this->ui_.live->setFocus();
@@ -916,6 +939,11 @@ IndirectChannel SelectChannelDialog::getSelectedChannel() const
     if (this->ui_.live->isChecked())
     {
         return getApp()->getTwitch()->getLiveChannel();
+    }
+
+    if (this->ui_.firehose->isChecked())
+    {
+        return FirehoseChannel::getOrCreate();
     }
 
     if (this->ui_.automod->isChecked())
