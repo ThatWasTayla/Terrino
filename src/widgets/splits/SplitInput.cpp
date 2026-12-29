@@ -1085,6 +1085,11 @@ SplitInput::SplitInput(QWidget *parent, Split *_chatWidget,
         OUTGOING_TRANSLATION_DEBOUNCE_MS);
     QObject::connect(&this->outgoingTranslationPreviewTimer_, &QTimer::timeout,
                      this, &SplitInput::applyOutgoingTranslationPreview);
+    this->hypeTrainTimer_.setSingleShot(false);
+    this->hypeTrainTimer_.setInterval(1000);
+    QObject::connect(&this->hypeTrainTimer_, &QTimer::timeout, this,
+                     &SplitInput::updateHypeTrainStatus);
+
     this->raidStatusTimer_.setSingleShot(false);
     this->raidStatusTimer_.setInterval(RAID_STATUS_PROGRESS_TICK_MS);
     QObject::connect(&this->raidStatusTimer_, &QTimer::timeout, this,
@@ -1137,6 +1142,11 @@ SplitInput::SplitInput(QWidget *parent, Split *_chatWidget,
             this->bindChannelPoints(
                 dynamic_cast<TwitchChannel *>(
                     this->split_->getSelectedChannel().get()));
+        },
+        this->managedConnections_);
+    getSettings()->showHypeTrainBar.connect(
+        [this](const auto &, auto) {
+            this->updateHypeTrainStatus();
         },
         this->managedConnections_);
     getSettings()->showActivityPopupButton.connect(
@@ -1944,6 +1954,27 @@ void SplitInput::initLayout()
     replyCancelButton->hide();
     replyLabel->hide();
 
+    auto hypeTrainWidget =
+        layout.emplace<QWidget>().assign(&this->ui_.hypeTrainWidget);
+    hypeTrainWidget->setObjectName("hypeTrainWidget");
+    hypeTrainWidget->setAttribute(Qt::WA_StyledBackground, true);
+    hypeTrainWidget->setContentsMargins(0, 0, 0, 0);
+    auto hypeTrainLayout =
+        hypeTrainWidget.setLayoutType<QVBoxLayout>().withoutMargin();
+    hypeTrainLayout->setSpacing(0);
+    hypeTrainLayout.emplace<QLabel>().assign(&this->ui_.hypeTrainLabel);
+    this->ui_.hypeTrainLabel->setObjectName("hypeTrainLabel");
+    this->ui_.hypeTrainLabel->setContentsMargins(6, 1, 6, 3);
+    this->ui_.hypeTrainLabel->setTextFormat(Qt::PlainText);
+    this->ui_.hypeTrainLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    auto hypeTrainProgress = hypeTrainLayout.emplace<QProgressBar>().assign(
+        &this->ui_.hypeTrainProgress);
+    hypeTrainProgress->setObjectName("hypeTrainProgress");
+    hypeTrainProgress->setRange(0, 1000);
+    hypeTrainProgress->setTextVisible(false);
+    hypeTrainProgress->setFixedHeight(std::max(3, int(3 * this->scale())));
+    hypeTrainWidget->hide();
+
     auto raidStatusWidget =
         layout.emplace<QWidget>().assign(&this->ui_.raidStatusWidget);
     raidStatusWidget->setObjectName("raidStatusWidget");
@@ -2455,6 +2486,15 @@ void SplitInput::themeChangedEvent()
             "transparent; margin: 0; padding: 0; }"
             "QProgressBar#raidStatusProgress::chunk { background-color: "
             "#7c3aed; border: 0; }");
+        this->ui_.hypeTrainWidget->setStyleSheet(
+            "QWidget#hypeTrainWidget { background-color: rgba(214, 51, 132, "
+            "0.16); border: 0; }"
+            "QLabel#hypeTrainLabel { color: #7a1145; background: "
+            "transparent; }"
+            "QProgressBar#hypeTrainProgress { border: 0; background: "
+            "transparent; margin: 0; padding: 0; }"
+            "QProgressBar#hypeTrainProgress::chunk { background-color: "
+            "#d63384; border: 0; }");
         this->ui_.nukePreviewLabel->setStyleSheet(
             "color: #7a1111; background: rgba(255, 70, 70, 0.20);");
         if (this->ui_.commandCompletionWidget != nullptr)
@@ -2496,6 +2536,15 @@ void SplitInput::themeChangedEvent()
             "transparent; margin: 0; padding: 0; }"
             "QProgressBar#raidStatusProgress::chunk { background-color: "
             "#c4b5fd; border: 0; }");
+        this->ui_.hypeTrainWidget->setStyleSheet(
+            "QWidget#hypeTrainWidget { background-color: rgba(150, 32, 96, "
+            "0.85); border: 0; }"
+            "QLabel#hypeTrainLabel { color: #ffe4f1; background: "
+            "transparent; }"
+            "QProgressBar#hypeTrainProgress { border: 0; background: "
+            "transparent; margin: 0; padding: 0; }"
+            "QProgressBar#hypeTrainProgress::chunk { background-color: "
+            "#ff8cc6; border: 0; }");
         this->ui_.nukePreviewLabel->setStyleSheet(
             "color: #ffb3b3; background: rgba(90, 20, 20, 0.32);");
         if (this->ui_.commandCompletionWidget != nullptr)
@@ -3876,6 +3925,83 @@ void SplitInput::bindRaidStatusChannel()
     this->raidStatusConnection_ = channel->raidChanged.connect([this] {
         this->updateRaidStatus();
     });
+}
+
+void SplitInput::bindHypeTrainChannel()
+{
+    this->hypeTrainConnection_ = pajlada::Signals::ScopedConnection();
+
+    auto *channel =
+        dynamic_cast<TwitchChannel *>(this->split_->getSelectedChannel().get());
+    if (channel == nullptr)
+    {
+        return;
+    }
+
+    this->hypeTrainConnection_ = channel->hypeTrainChanged.connect([this] {
+        this->updateHypeTrainStatus();
+    });
+}
+
+void SplitInput::updateHypeTrainStatus()
+{
+    auto *channel =
+        dynamic_cast<TwitchChannel *>(this->split_->getSelectedChannel().get());
+    const auto hide = [this] {
+        this->hypeTrainTimer_.stop();
+        this->ui_.hypeTrainWidget->hide();
+    };
+    if (channel == nullptr || !getSettings()->showHypeTrainBar ||
+        !channel->hypeTrain())
+    {
+        hide();
+        return;
+    }
+
+    const auto &train = *channel->hypeTrain();
+    const auto now = QDateTime::currentDateTimeUtc();
+    qint64 remainingSeconds = -1;
+    if (train.expiresAt.isValid())
+    {
+        remainingSeconds = now.secsTo(train.expiresAt);
+        if (remainingSeconds <= 0)
+        {
+            hide();
+            return;
+        }
+    }
+
+    QString text =
+        QStringLiteral("%1 - Level %2").arg(train.title()).arg(train.level);
+    if (train.shared && !train.sharedWith.isEmpty())
+    {
+        text += QStringLiteral(" - with %1").arg(train.sharedWith.join(", "));
+    }
+    int progress = 0;
+    if (train.goal > 0)
+    {
+        const auto ratio =
+            std::clamp(double(train.progress) / double(train.goal), 0.0, 1.0);
+        progress = int(ratio * 1000.0);
+        text += QStringLiteral(" - %1%").arg(int(ratio * 100.0));
+    }
+    if (remainingSeconds > 0)
+    {
+        text += QStringLiteral(" - %1:%2 left")
+                    .arg(remainingSeconds / 60)
+                    .arg(remainingSeconds % 60, 2, 10, QChar('0'));
+    }
+
+    if (this->ui_.hypeTrainLabel->text() != text)
+    {
+        this->ui_.hypeTrainLabel->setText(text);
+    }
+    this->ui_.hypeTrainProgress->setValue(progress);
+    this->ui_.hypeTrainWidget->show();
+    if (!this->hypeTrainTimer_.isActive())
+    {
+        this->hypeTrainTimer_.start();
+    }
 }
 
 void SplitInput::updateRaidStatus()
@@ -5760,6 +5886,11 @@ void SplitInput::updateFonts()
         app->getFonts()->getFont(FontStyle::UiMedium, this->scale()));
     this->ui_.raidStatusProgress->setFixedHeight(
         std::max(2, int(2 * this->scale())));
+    this->ui_.hypeTrainLabel->setContentsMargins(
+        this->ui_.raidStatusLabel->contentsMargins());
+    this->ui_.hypeTrainLabel->setFont(this->ui_.raidStatusLabel->font());
+    this->ui_.hypeTrainProgress->setFixedHeight(
+        std::max(3, int(3 * this->scale())));
     this->ui_.nukePreviewLabel->setFont(
         app->getFonts()->getFont(FontStyle::UiMedium, this->scale()));
     if (this->ui_.translationPreviewLabel != nullptr)
@@ -5834,6 +5965,8 @@ void SplitInput::updateChannel()
         this->updateNukePreview(this->ui_.textEdit->toPlainText());
         this->bindRaidStatusChannel();
         this->updateRaidStatus();
+        this->bindHypeTrainChannel();
+        this->updateHypeTrainStatus();
         this->resetCommandCompletionSession();
         this->commandHintKey_.clear();
         this->commandHintChannel_.reset();

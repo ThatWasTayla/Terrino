@@ -472,7 +472,7 @@ const AccessorMap &accessorMap()
         {u"flags.hype_train"_s,
          {Type::Bool,
           [](RunContext ctx) {
-              return systemTextHas(ctx, u"hype train");
+              return noticeIs(ctx, {u"hype_train"});
           }}},
         {u"flags.poll"_s,
          {Type::Bool,

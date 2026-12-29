@@ -257,6 +257,10 @@ QString activityCategoryOfChat(const Message &message)
     {
         return u"raids"_s;
     }
+    if (notice == u"hype_train"_s)
+    {
+        return u"hypetrain"_s;
+    }
     if (notice == u"poll_start"_s || notice == u"poll_end"_s)
     {
         return u"polls"_s;
@@ -310,10 +314,6 @@ QString activityCategoryOfChat(const Message &message)
     if (flags.has(MessageFlag::System))
     {
         const auto text = message.messageText.toLower();
-        if (text.contains(u"hype train"_s))
-        {
-            return u"hypetrain"_s;
-        }
         if (text.contains(u"prediction"_s))
         {
             return u"predictions"_s;

@@ -262,6 +262,26 @@ public:
         QDateTime createdAt;
     };
 
+    struct HypeTrainEvent {
+        QString id;
+        int level = 1;
+        /// Points in the current level
+        qint64 progress = 0;
+        /// Points needed to finish the current level
+        qint64 goal = 0;
+        /// Points across all levels
+        qint64 total = 0;
+        QDateTime expiresAt;
+        /// Terrino: "golden_kappa", "treasure", "mythic", "community" or
+        /// empty for a regular train
+        QString kind;
+        /// Other channels taking part in a Shared Hype Train
+        QStringList sharedWith;
+        bool shared = false;
+        /// "Golden Kappa Train", "Shared Hype Train", "Hype Train", ...
+        QString title() const;
+    };
+
     struct RaidEvent {
         QString id;
         QString sourceId;
@@ -428,6 +448,8 @@ public:
     void setActiveRaid(std::optional<RaidEvent> raid);
     void clearActiveRaid();
     void handleRaidUpdate(const QJsonObject &payload);
+    const std::optional<HypeTrainEvent> &hypeTrain() const;
+    void handleHypeTrainUpdate(const QJsonObject &payload);
 
     /**
      * Records that the channel is no longer joined.
@@ -567,6 +589,7 @@ public:
     pajlada::Signals::NoArgSignal channelPointsChanged;
     pajlada::Signals::NoArgSignal followingStatusChanged;
     pajlada::Signals::NoArgSignal raidChanged;
+    pajlada::Signals::NoArgSignal hypeTrainChanged;
 
     const QString &lastChannelPointsError() const
     {
@@ -833,6 +856,10 @@ private:
     QDateTime lastPollUpdateAt_;
     UniqueAccess<std::optional<ChatWarning>> activeChatWarning_;
     UniqueAccess<std::optional<RaidEvent>> activeRaid_;
+    std::optional<HypeTrainEvent> hypeTrain_;
+    std::optional<HypeTrainEvent> pendingHypeTrainKind_;
+    QDateTime pendingHypeTrainKindAt_;
+    void addHypeTrainMessage(const QString &text);
     QString locallyClearedRaidId_;
     QDateTime locallyClearedRaidAt_;
     std::uint64_t chatWarningStateRevision_ = 0;

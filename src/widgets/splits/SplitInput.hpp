@@ -158,6 +158,8 @@ protected:
     void applyNukePreview();
     void bindRaidStatusChannel();
     void updateRaidStatus();
+    void bindHypeTrainChannel();
+    void updateHypeTrainStatus();
     bool trySendMessageAsWarning(const QString &message,
                                  const ChannelPtr &channel);
     bool maybeSendMessageAsWarning(
@@ -242,6 +244,9 @@ protected:
         MessageView *replyMessage;
         QLabel *replyLabel;
         SvgButton *cancelReplyButton;
+        QWidget *hypeTrainWidget;
+        QLabel *hypeTrainLabel;
+        QProgressBar *hypeTrainProgress;
         QWidget *raidStatusWidget;
         QVBoxLayout *raidStatusLayout;
         QLabel *raidStatusLabel;
@@ -329,6 +334,8 @@ protected:
     pajlada::Signals::ScopedConnection nukePreviewMessageConnection_;
     pajlada::Signals::ScopedConnection nukePreviewReplaceConnection_;
     pajlada::Signals::ScopedConnection nukePreviewClearConnection_;
+    QTimer hypeTrainTimer_;
+    pajlada::Signals::ScopedConnection hypeTrainConnection_;
     QTimer raidStatusTimer_;
     QPropertyAnimation raidStatusProgressAnimation_;
     pajlada::Signals::ScopedConnection raidStatusConnection_;

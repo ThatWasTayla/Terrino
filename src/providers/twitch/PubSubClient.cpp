@@ -333,6 +333,16 @@ void PubSubClient::handleMessageResponse(const PubSubMessageMessage &message)
 
         this->manager_.raid.updated.invoke(payload);
     }
+    else if (message.topic.startsWith("hype-train-events-v1.") ||
+             message.topic.startsWith("hype-train-events-v2."))
+    {
+        QJsonObject payload;
+        payload["type"] = message.messageObject.value("type").toString();
+        payload["topic"] = message.topic;
+        payload["data"] = message.messageObject.value("data").toObject();
+
+        this->manager_.hypeTrain.updated.invoke(payload);
+    }
     else if (message.topic.startsWith("community-points-user-v1."))
     {
         auto oInnerMessage =

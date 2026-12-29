@@ -1389,6 +1389,23 @@ MoltorinoPage::MoltorinoPage()
         ->setTooltip("Show a chat message when a moderator unpins something.")
         ->addTo(*view);
 
+    view->addTitle("Hype trains");
+    view->addDescription(
+        "If you turn these on after having both off, rejoin the channel to "
+        "see its hype trains.");
+
+    SettingWidget::checkbox("Show the hype train bar above the input",
+                            s.showHypeTrainBar)
+        ->setTooltip("Show the hype train's level, progress and time left "
+                     "above the message input.")
+        ->addTo(*view);
+
+    SettingWidget::checkbox("Show hype train messages in chat",
+                            s.showHypeTrainMessages)
+        ->setTooltip("Add a line to chat when a hype train starts, levels up "
+                     "and ends.")
+        ->addTo(*view);
+
     view->addTitle("Polls and predictions");
     view->addDescription(
         "Choose how polls, predictions, and their banners behave.");

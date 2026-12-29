@@ -1187,6 +1187,10 @@ public:
     QStringSetting modActionsHiddenCategories = {
         "/terrino/popups/modActionsHiddenCategories", ""};
 
+    /// The hype train's level and time left above the input, and lines in chat
+    BoolSetting showHypeTrainBar{"/terrino/hypeTrain/showBar", true};
+    BoolSetting showHypeTrainMessages{"/terrino/hypeTrain/showMessages", true};
+
     /// Shout out raiders in channels you moderate
     BoolSetting autoShoutoutRaids{"/terrino/raids/autoShoutout", false};
     QStringSetting raidShoutoutCommand{"/terrino/raids/shoutoutCommand",

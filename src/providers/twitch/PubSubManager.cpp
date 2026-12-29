@@ -188,6 +188,20 @@ void PubSub::listenToRaids(const QString &channelID)
     this->private_->subscribe(TopicData{.topic = std::move(topic)});
 }
 
+void PubSub::listenToHypeTrain(const QString &channelID)
+{
+    // The newer topic tells Golden Kappa, Treasure, Mythic, Community and
+    // Shared Hype Trains apart
+    for (const auto &format : {QStringLiteral("hype-train-events-v1.%1"),
+                               QStringLiteral("hype-train-events-v2.%1")})
+    {
+        auto topic = format.arg(channelID);
+
+        qCDebug(chatterinoPubSub) << "Listen to topic" << topic;
+        this->private_->subscribe(TopicData{.topic = std::move(topic)});
+    }
+}
+
 void PubSub::listenToUserPredictions(const QString &userID,
                                      const QString &authToken)
 {
