@@ -251,6 +251,12 @@ jobs:
           ..\.CI\deploy-crt.ps1 Terrino -Architecture ${{ env.C2_ARCH == 'arm' && 'arm64' || 'x64' }}
           7z a bin/Terrino-${{ env.C2_ARCH }}-Qt-${{ matrix.qt-version }}.pdb.7z bin/Terrino.pdb
 
+      # Stop here if the download would be missing files Terrino needs to start.
+      - name: Check that no files are missing (windows)
+        if: startsWith(matrix.os, 'windows')
+        working-directory: build
+        run: ../.CI/check-windows-package.ps1 Terrino
+
       - name: Package (windows)
         if: startsWith(matrix.os, 'windows')
         working-directory: build

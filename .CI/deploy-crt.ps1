@@ -1,5 +1,5 @@
 param (
-    [string] $InstallDir = "Chatterino2",
+    [string] $InstallDir = "Terrino",
     [ValidateSet('x64', 'arm64', 'x86')]
     [string] $Architecture = 'x64'
 )

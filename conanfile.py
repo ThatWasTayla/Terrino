@@ -99,7 +99,7 @@ class Chatterino(ConanFile):
         tc.generate()
 
         media = self.dependencies["ffmpeg"]
-        for destination in ("bin/support/media", "Chatterino2/support/media"):
+        for destination in ("bin/support/media", "Terrino/support/media"):
             media_directory = path.join(self.build_folder, destination)
             for program in ("ffmpeg", "ffprobe"):
                 filename = program + (".exe" if self.settings.os == "Windows" else "")
@@ -141,7 +141,7 @@ class Chatterino(ConanFile):
             copy_bin(dep, "*.dylib", "bin")
             # Windows
             copy_bin(dep, "*.dll", "bin")
-            copy_bin(dep, "*.dll", "Chatterino2")  # used in CI
+            copy_bin(dep, "*.dll", "Terrino")  # used in CI
             # Linux
             copy(
                 self,
