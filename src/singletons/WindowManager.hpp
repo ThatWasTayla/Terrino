@@ -131,8 +131,6 @@ public:
 
     std::set<QString> getVisibleChannelNames() const;
     bool shouldSuppressTabGroupAlerts(const Channel *channel) const;
-    /// Whether a Twitch channel is open in any window
-    bool isTwitchChannelOpen(const QString &login) const;
     std::span<Window *const> windows() const;
 
     pajlada::Signals::NoArgSignal gifRepaintRequested;

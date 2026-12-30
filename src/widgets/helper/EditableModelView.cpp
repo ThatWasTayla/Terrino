@@ -137,6 +137,11 @@ void EditableModelView::addCustomButton(QWidget *widget)
     this->buttons_->addWidget(widget);
 }
 
+void EditableModelView::addWidgetBeforeButtons(QWidget *widget)
+{
+    this->buttons_->insertWidget(0, widget);
+}
+
 void EditableModelView::addRegexHelpLink()
 {
     auto *regexHelpLabel =

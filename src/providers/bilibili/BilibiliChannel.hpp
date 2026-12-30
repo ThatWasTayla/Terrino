@@ -39,6 +39,20 @@ public:
     /// The room number in a room number or live.bilibili.com link, or empty
     static QString normalizeRoom(const QString &source);
 
+    struct LiveStatus {
+        bool live = false;
+        QString streamerName;
+        QString title;
+        /// The room's full number and, if it has one, its short one
+        qint64 roomID = 0;
+        qint64 shortID = 0;
+    };
+    /// Asks whether a room is live, without joining its chat. Gives nothing if
+    /// Bilibili couldn't be reached or doesn't know the room.
+    static void fetchLiveStatus(
+        const QString &room,
+        std::function<void(std::optional<LiveStatus>)> done);
+
     /// Runs once the saved login has been read
     static void onLoginLoaded(std::function<void()> action);
     /// Asks Bilibili whether the saved cookie is logged in, and as whom

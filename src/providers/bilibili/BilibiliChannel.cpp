@@ -613,6 +613,65 @@ ChannelPtr BilibiliChannel::getOrCreate(const QString &source)
     return channel;
 }
 
+void BilibiliChannel::fetchLiveStatus(
+    const QString &room, std::function<void(std::optional<LiveStatus>)> done)
+{
+    bilibiliRequest(
+        QUrl(u"https://api.live.bilibili.com/room/v1/Room/get_info?room_id="_s +
+             room),
+        NetworkRequestType::Get, false)
+        .onSuccess([done](const NetworkResult &result) {
+            const auto json = result.parseJson();
+            const auto data = json["data"_L1].toObject();
+            if (json["code"_L1].toInt() != 0 ||
+                !data.contains("live_status"_L1))
+            {
+                done(std::nullopt);
+                return;
+            }
+            LiveStatus status{
+                // 2 is a rerun
+                .live = data["live_status"_L1].toInt() == 1,
+                .title = data["title"_L1].toString(),
+                .roomID = data["room_id"_L1].toVariant().toLongLong(),
+                .shortID = data["short_id"_L1].toVariant().toLongLong(),
+            };
+
+            static QHash<qint64, QString> names;
+            const auto uid = data["uid"_L1].toVariant().toLongLong();
+            status.streamerName = names.value(uid);
+            if (!status.live || !status.streamerName.isEmpty())
+            {
+                done(status);
+                return;
+            }
+            bilibiliRequest(
+                QUrl(
+                    u"https://api.live.bilibili.com/live_user/v1/Master/info?uid="_s +
+                    QString::number(uid)),
+                NetworkRequestType::Get, false)
+                .onSuccess([done, status, uid](const NetworkResult &result) {
+                    auto named = status;
+                    named.streamerName =
+                        result.parseJson()["data"_L1]["info"_L1]["uname"_L1]
+                            .toString();
+                    if (!named.streamerName.isEmpty())
+                    {
+                        names.insert(uid, named.streamerName);
+                    }
+                    done(named);
+                })
+                .onError([done, status](const NetworkResult &) {
+                    done(status);
+                })
+                .execute();
+        })
+        .onError([done](const NetworkResult &) {
+            done(std::nullopt);
+        })
+        .execute();
+}
+
 void BilibiliChannel::onLoginLoaded(std::function<void()> action)
 {
     whenLoginLoaded(std::move(action));

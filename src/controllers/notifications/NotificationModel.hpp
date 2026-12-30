@@ -5,6 +5,7 @@
 #pragma once
 
 #include "common/SignalVectorModel.hpp"
+#include "controllers/notifications/LiveChannel.hpp"
 
 #include <QObject>
 
@@ -15,17 +16,28 @@ namespace chatterino {
 class NotificationController;
 enum class Platform : uint8_t;
 
-class NotificationModel : public SignalVectorModel<QString>
+class NotificationModel : public SignalVectorModel<LiveChannel>
 {
+public:
+    enum Column {
+        Name,
+        Notify,
+        OpenTab,
+        SwitchToTab,
+        OpenInBrowser,
+        CloseTab,
+        COUNT,
+    };
+
+private:
     explicit NotificationModel(QObject *parent, Platform platform);
     Platform platform_;
 
 protected:
+    LiveChannel getItemFromRow(std::vector<QStandardItem *> &row,
+                               const LiveChannel &original) override;
 
-    QString getItemFromRow(std::vector<QStandardItem *> &row,
-                           const QString &original) override;
-
-    void getRowFromItem(const QString &item,
+    void getRowFromItem(const LiveChannel &item,
                         std::vector<QStandardItem *> &row) override;
 
     friend class NotificationController;

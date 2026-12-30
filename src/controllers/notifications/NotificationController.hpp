@@ -6,6 +6,7 @@
 
 #include "common/ChatterinoSetting.hpp"
 #include "common/SignalVector.hpp"
+#include "controllers/notifications/LiveChannel.hpp"
 #include "util/QCompareTransparent.hpp"
 
 #include <QTimer>
@@ -22,6 +23,8 @@ class NotificationModel;
 enum class Platform : uint8_t {
     Twitch,
     YouTube,
+    Kick,
+    Bilibili,
 };
 
 class NotificationController final
@@ -30,6 +33,13 @@ public:
     NotificationController();
 
     void initialize();
+
+    /// The channels in a platform's table
+    SignalVector<LiveChannel> &channels(Platform p);
+
+    /// Turns a typed name or pasted link into the name a platform's table
+    /// uses. Empty if it isn't one.
+    static QString normalizeName(const QString &input, Platform p);
 
     bool isChannelNotified(const QString &channelName, Platform p,
                            const QString &resolvedChannelId = {}) const;
@@ -62,6 +72,11 @@ public:
     NotificationModel *createModel(QObject *parent, Platform p);
 
 private:
+    void loadChannels(Platform p);
+    void saveChannels(Platform p);
+    int findChannel(const QString &channelName, Platform p,
+                    const QString &resolvedChannelId) const;
+
     void fetchFakeChannels();
     void removeFakeChannel(const QString &channelName);
     void updateFakeChannel(const QString &channelName,
@@ -79,7 +94,16 @@ private:
 
     QTimer liveStatusTimer_;
 
-    std::map<Platform, SignalVector<QString>> channelMap;
+    std::map<Platform, SignalVector<LiveChannel>> channelMap;
+
+    /// The tables. Which channels to notify for is also kept in the two older
+    /// lists below, which Chatterino and Moltorino read from the same file.
+    std::map<Platform, ChatterinoSetting<std::vector<LiveChannel>>>
+        channelSettings_;
+    /// Whether the older "open tabs when channels go live" list was moved into
+    /// the Twitch table
+    ChatterinoSetting<bool> movedAutoOpen_ = {
+        "/terrino/liveChannels/movedAutoOpen", false};
 
     ChatterinoSetting<std::vector<QString>> twitchSetting_ = {
         "/notifications/twitch"};

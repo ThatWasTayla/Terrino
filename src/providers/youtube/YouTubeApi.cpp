@@ -919,6 +919,9 @@ void YouTubeApi::probeLiveSource(const QString &source,
                 callback(YouTubeLiveProbe{
                     .videoID = result->videoID,
                     .isLive = true,
+                    .channelID = result->channelID,
+                    .displayName = result->displayName,
+                    .title = result->title,
                 });
                 return;
             }
@@ -929,6 +932,9 @@ void YouTubeApi::probeLiveSource(const QString &source,
                 callback(YouTubeLiveProbe{
                     .videoID = result->videoID,
                     .isLive = false,
+                    .channelID = result->channelID,
+                    .displayName = result->displayName,
+                    .title = result->title,
                 });
                 return;
             }
@@ -947,6 +953,9 @@ void YouTubeApi::probeLiveSource(const QString &source,
                     callback(YouTubeLiveProbe{
                         .videoID = candidateVideoID,
                         .isLive = verification->isLiveNow,
+                        .channelID = verification->channelID,
+                        .displayName = verification->displayName,
+                        .title = verification->title,
                     });
                 });
         });

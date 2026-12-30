@@ -35,6 +35,10 @@ struct YouTubeResolvedChannel {
 struct YouTubeLiveProbe {
     QString videoID;
     bool isLive = false;
+    // May be empty
+    QString channelID;
+    QString displayName;
+    QString title;
 };
 
 namespace youtube::detail {

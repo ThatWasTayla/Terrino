@@ -1359,10 +1359,13 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
                             this->split_, &Split::openSubPage);
     }
 
-    if (twitchChannel || youtubeChannel)
+    if (twitchChannel || youtubeChannel || kickChannel ||
+        selected->getType() == Channel::Type::Bilibili)
     {
-        const auto platform =
-            youtubeChannel ? Platform::YouTube : Platform::Twitch;
+        const auto platform = youtubeChannel  ? Platform::YouTube
+                              : kickChannel   ? Platform::Kick
+                              : twitchChannel ? Platform::Twitch
+                                              : Platform::Bilibili;
         {
             auto *action = new QAction(moreMenu);
             action->setText("Notify when live");

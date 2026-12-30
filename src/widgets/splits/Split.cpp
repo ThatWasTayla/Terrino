@@ -1532,14 +1532,20 @@ void Split::addShortcuts()
         {"setChannelNotification",
          [this](const std::vector<QString> &arguments) -> QString {
              auto channel = this->getSelectedChannel();
-             if (!channel->isTwitchChannel() && !channel->isYouTubeChannel())
+             const bool kick = channel->getType() == Channel::Type::Kick;
+             const bool bilibili =
+                 channel->getType() == Channel::Type::Bilibili;
+             if (!channel->isTwitchChannel() && !channel->isYouTubeChannel() &&
+                 !kick && !bilibili)
              {
-                 return "Channel notifications are available for Twitch and "
-                        "YouTube channels.";
+                 return "Channel notifications are available for Twitch, "
+                        "YouTube, Kick and Bilibili channels.";
              }
              const auto platform = channel->isYouTubeChannel()
                                        ? Platform::YouTube
-                                       : Platform::Twitch;
+                                   : kick     ? Platform::Kick
+                                   : bilibili ? Platform::Bilibili
+                                              : Platform::Twitch;
              auto mode = 2;
              // 0 is off
              // 1 is on

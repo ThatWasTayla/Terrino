@@ -13,7 +13,7 @@ Terrino is a fork of [Moltorino](https://github.com/EEVA-inc/Moltorino) by Molto
 - GIF search and sending from chat.
 - FFZ and BTTV emote modifiers, with controls for individual effects.
 - Message translation and local chat recording.
-- A Twitch clip browser, a followed channels window, and tabs that open when channels go live (from Chillerino).
+- A Twitch clip browser, a followed channels window, and tabs that open and close as channels go live and offline (from Chillerino).
 
 ### Screenshots from Chatterino7
 

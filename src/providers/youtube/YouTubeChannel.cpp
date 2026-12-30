@@ -787,6 +787,7 @@ void YouTubeChannel::applyResolved(const YouTubeResolvedChannel &resolved)
         {
             notifications->notifyChannelLive({
                 .channelId = notificationID,
+                .streamId = this->videoID_,
                 .channelName = this->getName(),
                 .displayName = this->getDisplayName(),
                 .title = this->streamTitle_,
@@ -794,7 +795,8 @@ void YouTubeChannel::applyResolved(const YouTubeResolvedChannel &resolved)
                 .platform = Platform::YouTube,
                 .url = this->browserUrl(),
                 .resolvedChannelId = this->channelID_,
-                .isDuplicateBroadcast = this->server_.hasLiveNotificationSibling(*this),
+                .isDuplicateBroadcast =
+                    this->server_.hasLiveNotificationSibling(*this),
             });
         }
         else

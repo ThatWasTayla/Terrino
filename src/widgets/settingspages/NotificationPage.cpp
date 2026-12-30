@@ -7,11 +7,9 @@
 #include "Application.hpp"
 #include "controllers/notifications/NotificationController.hpp"
 #include "controllers/notifications/NotificationModel.hpp"
-#include "singletons/AutoOpenTabs.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/Toasts.hpp"
 #include "util/LayoutCreator.hpp"
-#include "util/Twitch.hpp"
 #include "widgets/helper/EditableModelView.hpp"
 
 #include <QCheckBox>
@@ -19,12 +17,104 @@
 #include <QGroupBox>
 #include <QHeaderView>
 #include <QLabel>
-#include <QListView>
+#include <QLineEdit>
 #include <QPushButton>
 #include <QTableView>
-#include <QTimer>
+
+#include <array>
 
 namespace chatterino {
+
+namespace {
+
+struct ChannelTab {
+    Platform platform;
+    QString title;
+    QString placeholder;
+    QString example;
+};
+
+const std::array CHANNEL_TABS{
+    ChannelTab{Platform::Twitch, "Twitch channels", "Twitch name or link",
+               "a Twitch name, like \"xqc\", or a link to the channel"},
+    ChannelTab{Platform::YouTube, "YouTube channels", "YouTube handle or link",
+               "a YouTube handle, like \"@name\", or a link to the channel"},
+    ChannelTab{Platform::Kick, "Kick channels", "Kick name or link",
+               "a Kick name or a link to the channel"},
+    ChannelTab{Platform::Bilibili, "Bilibili channels", "Room number or link",
+               "a room number, like \"21452505\", or a live.bilibili.com link"},
+};
+
+/// The channels of one platform, with a checkmark per channel and setting
+void addChannelTable(QVBoxLayout *layout, const ChannelTab &info)
+{
+    using Column = NotificationModel::Column;
+
+    auto *intro = new QLabel(
+        "Tick what should happen for each channel when it goes live or "
+        "offline. Hover over a column's name for details.");
+    intro->setWordWrap(true);
+    layout->addWidget(intro);
+
+    auto *model =
+        getApp()->getNotifications()->createModel(nullptr, info.platform);
+    auto *view = new EditableModelView(model);
+    layout->addWidget(view);
+    view->setTitles({"Channel", "Notify", "Open tab", "Switch to tab",
+                     "Open in browser", "Close tab when offline"});
+
+    const auto setTip = [model](int column, const QString &tip) {
+        model->setHeaderData(column, Qt::Horizontal, tip, Qt::ToolTipRole);
+    };
+    setTip(Column::Notify, "Notify you in the ways picked in the Options tab.");
+    setTip(Column::OpenTab,
+           "Open a tab for the channel when it goes live, unless it's already "
+           "open.");
+    setTip(Column::SwitchToTab,
+           "Go to the tab right away when \"Open tab\" opens it.");
+    setTip(Column::OpenInBrowser,
+           "Open the stream in your browser when it goes live.");
+    setTip(Column::CloseTab,
+           "Close the channel's tab a few minutes after the stream ends. "
+           "Tabs that also show other chats, popped-out windows, your last "
+           "tab and tabs with an unsent message stay open.");
+
+    auto *header = view->getTableView()->horizontalHeader();
+    header->setSectionResizeMode(QHeaderView::ResizeToContents);
+    header->setSectionResizeMode(Column::Name, QHeaderView::Stretch);
+
+    auto *error = new QLabel("That isn't " + info.example + ".");
+    error->setWordWrap(true);
+    error->hide();
+    layout->insertWidget(1, error);
+
+    auto *input = new QLineEdit;
+    input->setPlaceholderText(info.placeholder);
+    input->setMinimumWidth(180);
+    view->addWidgetBeforeButtons(input);
+
+    const auto add = [input, error, platform = info.platform] {
+        if (input->text().trimmed().isEmpty())
+        {
+            input->setFocus();
+            return;
+        }
+        const auto name =
+            NotificationController::normalizeName(input->text(), platform);
+        error->setVisible(name.isEmpty());
+        if (!name.isEmpty())
+        {
+            getApp()->getNotifications()->addChannelNotification(name,
+                                                                 platform);
+            input->clear();
+        }
+    };
+    QObject::connect(input, &QLineEdit::returnPressed, view, add);
+    QObject::connect(input, &QLineEdit::textEdited, error, &QWidget::hide);
+    std::ignore = view->addButtonPressed.connect(add);
+}
+
+}  // namespace
 
 NotificationPage::NotificationPage()
 {
@@ -35,9 +125,11 @@ NotificationPage::NotificationPage()
         {
             auto settings = tabs.appendTab(new QVBoxLayout, "Options");
             {
-                settings.emplace<QLabel>(
-                    "You can be informed when certain channels go live. You "
-                    "can be informed in multiple ways:");
+                settings
+                    .emplace<QLabel>(
+                        "How to notify you when a channel ticked under "
+                        "\"Notify\" in the other tabs goes live:")
+                    ->setWordWrap(true);
 
                 settings.append(this->createCheckBox(
                     "Flash taskbar", getSettings()->notificationFlashTaskbar));
@@ -47,18 +139,6 @@ NotificationPage::NotificationPage()
                 settings.append(this->createCheckBox(
                     "Play sound for any channel going live",
                     getSettings()->notificationOnAnyChannel));
-
-                auto autoOpen = settings.emplace<QPushButton>(
-                    "Open tabs when channels go live...");
-                autoOpen->setToolTip(
-                    "Pick Twitch channels to open a tab for as soon as they "
-                    "go live");
-                QObject::connect(autoOpen.getElement(), &QPushButton::clicked,
-                                 this, [this] {
-                                     showAutoOpenTabsDialog(this);
-                                 });
-                autoOpen->setSizePolicy(QSizePolicy::Maximum,
-                                        QSizePolicy::Preferred);
 
                 settings.append(this->createCheckBox(
                     "Suppress live notifications on startup",
@@ -116,52 +196,15 @@ NotificationPage::NotificationPage()
 
                 settings->addStretch(1);
             }
-            for (const auto platform : {Platform::Twitch, Platform::YouTube})
+            for (const auto &info : CHANNEL_TABS)
             {
-                const bool youtube = platform == Platform::YouTube;
-                const QString title =
-                    youtube ? "YouTube channels" : "Twitch channels";
-                auto channels = tabs.appendTab(new QVBoxLayout, title);
-                channels
-                    .emplace<QLabel>(
-                        youtube
-                            ? "Enter a YouTube handle or channel URL. Keep its "
-                              "channel tab open to receive live notifications."
-                            : "These are the channels for which you will be "
-                              "informed when they go live:")
-                    ->setWordWrap(true);
-
-                EditableModelView *view =
-                    channels
-                        .emplace<EditableModelView>(
-                            getApp()->getNotifications()->createModel(nullptr,
-                                                                      platform))
-                        .getElement();
-                view->setTitles({title});
-                if (!youtube)
-                {
-                    view->setValidationRegexp(twitchUserNameRegexp());
-                }
-
-                view->getTableView()->horizontalHeader()->setSectionResizeMode(
-                    QHeaderView::Fixed);
-                view->getTableView()->horizontalHeader()->setSectionResizeMode(
-                    0, QHeaderView::Stretch);
-
-                QTimer::singleShot(1, view, [view] {
-                    view->getTableView()->resizeColumnsToContents();
-                    view->getTableView()->setColumnWidth(0, 200);
-                });
-
-                std::ignore = view->addButtonPressed.connect([platform] {
-                    getApp()->getNotifications()->addChannelNotification(
-                        platform == Platform::YouTube ? "@channel" : "channel",
-                        platform);
-                });
+                auto channels = tabs.appendTab(new QVBoxLayout, info.title);
+                addChannelTable(channels.getElement(), info);
             }
         }
     }
 }
+
 QComboBox *NotificationPage::createToastReactionComboBox()
 {
     QComboBox *toastReactionOptions = new QComboBox();
