@@ -46,6 +46,8 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLibrary>
+#include <QPainter>
+#include <QPaintEvent>
 #include <QPointer>
 #include <QPushButton>
 #include <QRandomGenerator>
@@ -256,6 +258,20 @@ QString attribute(const QString &line, const QString &name)
     return match.captured(1).isEmpty() ? match.captured(2) : match.captured(1);
 }
 
+/// Where the video goes. Black while nothing plays: it is an opaque window of
+/// its own, so what was drawn there before would stay visible
+class VideoSurface : public QWidget
+{
+public:
+    using QWidget::QWidget;
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        QPainter(this).fillRect(event->rect(), Qt::black);
+    }
+};
+
 }  // namespace
 
 namespace chatterino {
@@ -378,7 +394,7 @@ StreamPlayerWindow::StreamPlayerWindow(StreamPlatform platform, QString login,
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
 
-    this->video_ = new QWidget(this);
+    this->video_ = new VideoSurface(this);
     this->video_->setAttribute(Qt::WA_NativeWindow);
     this->video_->setAttribute(Qt::WA_DontCreateNativeAncestors);
     this->video_->setAttribute(Qt::WA_OpaquePaintEvent);

@@ -319,9 +319,12 @@ ModViewWindow::ModViewWindow(ChannelPtr channel)
     this->resize(1400, 860);
 
     this->setDockNestingEnabled(true);
-    this->setDockOptions(
-        QMainWindow::AnimatedDocks | QMainWindow::AllowNestedDocks |
-        QMainWindow::AllowTabbedDocks | QMainWindow::GroupedDragging);
+    // No AnimatedDocks: dragging a panel makes and deletes tab bars, and Qt
+    // never notices that the animation of a deleted one is over. From then on
+    // it hides the tabs of stacked panels, and restoring a layout crashes
+    this->setDockOptions(QMainWindow::AllowNestedDocks |
+                         QMainWindow::AllowTabbedDocks |
+                         QMainWindow::GroupedDragging);
     this->setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
 
     // Every panel is a dock, so the middle stays empty
