@@ -230,6 +230,7 @@ void LowLatencyHlsProxy::beginSession(QTcpSocket *socket)
     });
     this->nextSequence_ = -1;
     this->lastMapUrl_.clear();
+    this->timeline_.reset();
     this->lastWrittenEnd_ = {};
     this->playlistFailures_ = 0;
     this->poll();
@@ -627,13 +628,22 @@ void LowLatencyHlsProxy::flush()
         auto &head = this->queue_.front();
         if (head.written < head.data.size())
         {
-            this->client_->write(head.data.constData() + head.written,
-                                 head.data.size() - head.written);
+            if (!head.started)
+            {
+                head.started = true;
+                this->timeline_.beginPart();
+            }
+            this->client_->write(this->timeline_.feed(
+                QByteArrayView(head.data).sliced(head.written)));
             head.written = head.data.size();
         }
         if (!head.done)
         {
             break;
+        }
+        if (head.started)
+        {
+            this->client_->write(this->timeline_.endPart());
         }
         if (!head.init && head.start.isValid() && !head.failed)
         {

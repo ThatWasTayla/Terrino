@@ -2389,8 +2389,9 @@ MoltorinoPage::MoltorinoPage()
     view->addTitle("Stream player");
     view->addDescription(
         "Watch a stream in its own window with /player, or with \"Watch "
-        "stream\" in a chat's menu. Space pauses, M mutes, F goes fullscreen "
-        "and S takes a screenshot.");
+        "stream\" in a chat's menu. Space pauses, M mutes, F goes fullscreen, "
+        "S takes a screenshot and R records. Recordings are saved in "
+        "Videos\\Terrino, in the quality you're watching.");
 
     SettingWidget::dropdown("Default quality", s.streamPlayerQuality,
                             {{"Source (best)", "source"},

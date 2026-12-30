@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "widgets/helper/TsTimeline.hpp"
+
 #include <QByteArray>
 #include <QDateTime>
 #include <QObject>
@@ -36,6 +38,8 @@ namespace chatterino {
 /// - Low-latency "prefetch" parts, which Twitch lists before they're
 ///   finished, are downloaded while they're being made.
 /// - Twitch ad breaks are recognised, and can be left out of the stream.
+/// - Ads run on their own clock. Their time stamps are changed to follow on
+///   from the stream, so recordings don't get a long gap there.
 /// - Time stamps in the list tell how far behind live the player is.
 class LowLatencyHlsProxy : public QObject
 {
@@ -75,6 +79,7 @@ private:
         QPointer<QNetworkReply> reply;
         QByteArray data;
         qsizetype written = 0;
+        bool started = false;
         bool done = false;
         bool failed = false;
     };
@@ -104,6 +109,7 @@ private:
     // The player's connection and what's on its way to it
     QPointer<QTcpSocket> client_;
     std::deque<Part> queue_;
+    TsTimeline timeline_;
     qint64 nextSequence_ = -1;
     QString lastMapUrl_;
     bool pollInFlight_ = false;

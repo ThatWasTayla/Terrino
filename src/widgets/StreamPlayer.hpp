@@ -8,12 +8,14 @@
 
 #include <QElapsedTimer>
 #include <QPointer>
+#include <QStandardPaths>
 #include <QString>
 #include <QTimer>
 #include <QUrl>
 #include <QVector>
 #include <QWidget>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -110,6 +112,25 @@ private:
     /// Saves the current frame to Pictures/Terrino and
     /// copies it to the clipboard
     void takeScreenshot();
+    /// Starts or stops saving the stream to Videos/Terrino
+    void toggleRecording();
+    /// Starts the next file of the recording. A file holds one connection to
+    /// the stream, so changing the quality or reconnecting starts another.
+    void startRecordingFile();
+    /// Stops recording and says why, if it wasn't asked for
+    void stopRecording(const QString &why = {});
+    /// The player finished a file of the recording
+    void recordingFileDone(int error);
+    /// Shows the time, and stops when the disk is full or the stream is gone
+    void checkRecording();
+    void showRecordingState();
+    void showRecordingResult();
+    /// A new file in this folder, like "channel 2026-12-13 12-30-05.mkv", or
+    /// an empty string if the folder can't be made
+    QString newMediaPath(QStandardPaths::StandardLocation location,
+                         const QString &extension) const;
+    /// Shows a message for a few seconds
+    void showNotice(const QString &text, int milliseconds);
     void setFlag(const char *name, bool value);
     void setDouble(const char *name, double value);
     double getDouble(const char *name, double fallback) const;
@@ -127,6 +148,23 @@ private:
     QVector<Variant> variants_;
     int currentVariant_ = -1;
     int generation_ = 0;
+
+    // Recording
+    bool recording_ = false;
+    /// Whether the current stream has loaded, so it can be recorded
+    bool streamLoaded_ = false;
+    /// The file being written. Empty while there's none.
+    QString recordingPath_;
+    /// The last file of this recording that has something in it
+    QString recordedPath_;
+    int recordedFiles_ = 0;
+    QString recordingStopReason_;
+    /// Tells the player's answers about each file apart
+    std::uint64_t recordingID_ = 0;
+    QElapsedTimer recordingTime_;
+    /// Runs while the stream is gone
+    QElapsedTimer recordingGap_;
+    int recordingCheckTicks_ = 0;
 
     // Latency reducer state
     bool catchingUp_ = false;
@@ -162,6 +200,7 @@ private:
     QPushButton *captions_{};
     QPushButton *chat_{};
     QPushButton *screenshot_{};
+    QPushButton *record_{};
     QSplitter *splitter_{};
     /// A full split (header, input, usercards), like one in a tab
     QPointer<QWidget> chatView_;

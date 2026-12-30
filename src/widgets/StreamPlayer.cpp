@@ -34,6 +34,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHash>
@@ -52,6 +53,7 @@
 #include <QSlider>
 #include <QSplitter>
 #include <QStandardPaths>
+#include <QStorageInfo>
 #include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
@@ -61,6 +63,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #ifdef Q_OS_WIN
@@ -86,6 +89,7 @@ enum MpvFormat : int {
 enum MpvEventId : int {
     MPV_EVENT_NONE = 0,
     MPV_EVENT_SHUTDOWN = 1,
+    MPV_EVENT_COMMAND_REPLY = 5,
     MPV_EVENT_END_FILE = 7,
     MPV_EVENT_FILE_LOADED = 8,
 };
@@ -118,6 +122,9 @@ struct MpvApi {
     void (*terminateDestroy)(void *) = nullptr;
     int (*setOptionString)(void *, const char *, const char *) = nullptr;
     int (*commandFn)(void *, const char **) = nullptr;
+    // Only needed for recording
+    int (*commandAsync)(void *, std::uint64_t, const char **) = nullptr;
+    void (*abortAsyncCommand)(void *, std::uint64_t) = nullptr;
     int (*setProperty)(void *, const char *, int, void *) = nullptr;
     int (*getProperty)(void *, const char *, int, void *) = nullptr;
     MpvEvent *(*waitEvent)(void *, double) = nullptr;
@@ -174,6 +181,10 @@ MpvApi &mpv()
             resolve("mpv_set_option_string"));
         a.commandFn =
             reinterpret_cast<decltype(a.commandFn)>(resolve("mpv_command"));
+        a.commandAsync = reinterpret_cast<decltype(a.commandAsync)>(
+            resolve("mpv_command_async"));
+        a.abortAsyncCommand = reinterpret_cast<decltype(a.abortAsyncCommand)>(
+            resolve("mpv_abort_async_command"));
         a.setProperty = reinterpret_cast<decltype(a.setProperty)>(
             resolve("mpv_set_property"));
         a.getProperty = reinterpret_cast<decltype(a.getProperty)>(
@@ -198,6 +209,15 @@ MpvApi &mpv()
 constexpr auto WEB_CLIENT_ID = "kimne78kx3ncx6brgo4mv6wki5h1ko";
 constexpr int TICK_MS = 250;
 constexpr int RETRY_MS = 20000;
+
+/// How much video the player loads ahead. While recording it's more, because
+/// video that isn't loaded while paused can't be recorded.
+constexpr auto LOAD_AHEAD = "64MiB";
+constexpr auto LOAD_AHEAD_RECORDING = "512MiB";
+/// Recording stops when the disk has less space than this
+constexpr qint64 MIN_FREE_BYTES = 500LL * 1000 * 1000;
+/// Recording stops when the stream is gone for this long
+constexpr int MAX_RECORDING_GAP_MS = 120'000;
 
 QHash<QString, QPointer<chatterino::StreamPlayerWindow>> &openPlayers()
 {
@@ -345,7 +365,7 @@ StreamPlayerWindow::StreamPlayerWindow(StreamPlatform platform, QString login,
     if (!this->embedded_)
     {
         this->setAttribute(Qt::WA_DeleteOnClose);
-        this->resize(854, 520);
+        this->resize(920, 556);
         this->setMinimumSize(320, 220);
     }
     else
@@ -433,6 +453,13 @@ StreamPlayerWindow::StreamPlayerWindow(StreamPlatform platform, QString login,
     QObject::connect(this->screenshot_, &QPushButton::clicked, this, [this] {
         this->takeScreenshot();
     });
+    this->record_ = new QPushButton(this);
+    this->record_->setCheckable(true);
+    QObject::connect(this->record_, &QPushButton::clicked, this, [this] {
+        this->toggleRecording();
+    });
+    this->showRecordingState();
+    more->addWidget(this->record_);
     more->addWidget(this->screenshot_);
     more->addWidget(this->captions_);
     bar->addWidget(this->chat_);
@@ -550,6 +577,8 @@ void StreamPlayerWindow::setActive(bool active)
         this->startStream();
         return;
     }
+    this->stopRecording();
+    this->streamLoaded_ = false;
     // Answers to requests on their way are ignored
     ++this->generation_;
     this->retry_.stop();
@@ -596,6 +625,11 @@ void StreamPlayerWindow::keyPressEvent(QKeyEvent *event)
         this->takeScreenshot();
         return;
     }
+    if (event->key() == Qt::Key_R && !event->isAutoRepeat())
+    {
+        this->toggleRecording();
+        return;
+    }
     QWidget::keyPressEvent(event);
 }
 
@@ -640,7 +674,7 @@ void StreamPlayerWindow::createPlayer()
     set("hwdec", u"auto-safe"_s);
     set("keep-open", u"no"_s);
     set("cache", u"yes"_s);
-    set("demuxer-max-bytes", u"64MiB"_s);
+    set("demuxer-max-bytes", QString::fromLatin1(LOAD_AHEAD));
     set("audio-pitch-correction", u"yes"_s);
     // Twitch and others carry captions inside the video (CEA-608)
     set("sub-create-cc-track", u"yes"_s);
@@ -1445,6 +1479,9 @@ void StreamPlayerWindow::playVariant(int index)
     {
         this->proxy_->stop();
     }
+    this->streamLoaded_ = false;
+    // Recording turns the captions track off for a moment
+    mpv().setOptionString(this->mpv_, "sid", "auto");
     this->command({u"loadfile"_s, url});
     this->setFlag("pause", false);
     this->pause_->setText(u"Pause"_s);
@@ -1460,6 +1497,7 @@ void StreamPlayerWindow::retryLater(const QString &status)
 void StreamPlayerWindow::tick()
 {
     this->handleEvents();
+    this->checkRecording();
     if (this->mpv_ == nullptr || this->currentVariant_ < 0)
     {
         return;
@@ -1716,6 +1754,17 @@ void StreamPlayerWindow::handleEvents()
         {
             case MPV_EVENT_FILE_LOADED:
                 this->setStatus({});
+                this->streamLoaded_ = true;
+                if (this->recording_ && this->recordingPath_.isEmpty())
+                {
+                    this->startRecordingFile();
+                }
+                break;
+            case MPV_EVENT_COMMAND_REPLY:
+                if (event->replyUserdata == this->recordingID_)
+                {
+                    this->recordingFileDone(event->error);
+                }
                 break;
             case MPV_EVENT_END_FILE: {
                 const auto *endFile =
@@ -1725,6 +1774,7 @@ void StreamPlayerWindow::handleEvents()
                      endFile->reason == MPV_END_FILE_REASON_ERROR))
                 {
                     // The stream ended, dropped or the link expired
+                    this->streamLoaded_ = false;
                     this->currentVariant_ = -1;
                     this->retryLater(u"The stream stopped. Reconnecting..."_s);
                     this->retry_.start(3000);
@@ -1871,38 +1921,12 @@ void StreamPlayerWindow::takeScreenshot()
     {
         return;
     }
-    auto folder =
-        QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-    if (folder.isEmpty())
-    {
-        folder = QDir::homePath();
-    }
-    QDir dir(folder);
-    if (!dir.mkpath(u"Terrino"_s) || !dir.cd(u"Terrino"_s))
+    const auto path =
+        this->newMediaPath(QStandardPaths::PicturesLocation, u".png"_s);
+    if (path.isEmpty())
     {
         this->setStatus(u"Couldn't make the screenshots folder."_s);
         return;
-    }
-
-    // "channel 2026-12-13 12-30-05.png", with anything a file name can't
-    // hold taken out
-    auto name = this->login_;
-    static const QRegularExpression unsafe(u"[^\\w.-]+"_s);
-    name.replace(unsafe, u"_"_s);
-    if (name.isEmpty())
-    {
-        name = u"stream"_s;
-    }
-    auto path = dir.filePath(
-        name + u' ' +
-        QDateTime::currentDateTime().toString(u"yyyy-MM-dd HH-mm-ss"_s) +
-        u".png"_s);
-    for (int i = 2; QFileInfo::exists(path); ++i)
-    {
-        path = dir.filePath(
-            name + u' ' +
-            QDateTime::currentDateTime().toString(u"yyyy-MM-dd HH-mm-ss"_s) +
-            u" ("_s + QString::number(i) + u").png"_s);
     }
 
     // The video frame alone, without subtitles or anything else on top
@@ -1923,16 +1947,285 @@ void StreamPlayerWindow::takeScreenshot()
         return;
     }
     QGuiApplication::clipboard()->setImage(image);
-    const auto message = u"Screenshot saved to "_s +
+    this->showNotice(u"Screenshot saved to "_s +
                          QDir::toNativeSeparators(path) +
-                         u" and copied to the clipboard."_s;
-    this->setStatus(message);
-    QTimer::singleShot(4000, this, [this, message] {
-        if (this->status_->text() == message)
+                         u" and copied to the clipboard."_s,
+                     4000);
+}
+
+QString StreamPlayerWindow::newMediaPath(
+    QStandardPaths::StandardLocation location, const QString &extension) const
+{
+    auto folder = QStandardPaths::writableLocation(location);
+    if (folder.isEmpty())
+    {
+        folder = QDir::homePath();
+    }
+    QDir dir(folder);
+    if (!dir.mkpath(u"Terrino"_s) || !dir.cd(u"Terrino"_s))
+    {
+        return {};
+    }
+
+    // "channel 2026-12-13 12-30-05", with anything a file name can't hold
+    // taken out
+    auto name = this->login_;
+    static const QRegularExpression unsafe(u"[^\\w.-]+"_s);
+    name.replace(unsafe, u"_"_s);
+    if (name.isEmpty())
+    {
+        name = u"stream"_s;
+    }
+    name +=
+        u' ' + QDateTime::currentDateTime().toString(u"yyyy-MM-dd HH-mm-ss"_s);
+    auto path = dir.filePath(name + extension);
+    for (int i = 2; QFileInfo::exists(path); ++i)
+    {
+        path = dir.filePath(name + u" ("_s + QString::number(i) + u')' +
+                            extension);
+    }
+    return path;
+}
+
+void StreamPlayerWindow::showNotice(const QString &text, int milliseconds)
+{
+    this->setStatus(text);
+    QTimer::singleShot(milliseconds, this, [this, text] {
+        if (this->status_->text() == text)
         {
             this->setStatus({});
         }
     });
+}
+
+// Recording: the player saves the video it downloads as it is, so it costs
+// next to nothing and looks the same as the stream
+
+void StreamPlayerWindow::toggleRecording()
+{
+    if (this->recording_)
+    {
+        this->stopRecording();
+        return;
+    }
+    // Clicking the button checked it
+    this->showRecordingState();
+    if (!this->recordingPath_.isEmpty())
+    {
+        return;  // still finishing the last one
+    }
+    if (this->mpv_ == nullptr || !this->streamLoaded_)
+    {
+        this->showNotice(u"There's nothing to record yet: the stream isn't "
+                         u"playing."_s,
+                         4000);
+        return;
+    }
+    const auto &api = mpv();
+    if (api.commandAsync == nullptr || api.abortAsyncCommand == nullptr)
+    {
+        this->showNotice(u"libmpv-2.dll is too old to record."_s, 4000);
+        return;
+    }
+    this->recording_ = true;
+    this->recordedFiles_ = 0;
+    this->recordedPath_.clear();
+    this->recordingStopReason_.clear();
+    this->recordingCheckTicks_ = 0;
+    this->recordingTime_.start();
+    this->recordingGap_.invalidate();
+    api.setOptionString(this->mpv_, "demuxer-max-bytes", LOAD_AHEAD_RECORDING);
+    this->startRecordingFile();
+    this->showRecordingState();
+}
+
+void StreamPlayerWindow::startRecordingFile()
+{
+    const auto path =
+        this->newMediaPath(QStandardPaths::MoviesLocation, u".mkv"_s);
+    if (path.isEmpty())
+    {
+        this->stopRecording(u"Couldn't make the recordings folder."_s);
+        return;
+    }
+    if (const QStorageInfo disk(QFileInfo(path).path());
+        disk.isValid() && disk.bytesAvailable() < MIN_FREE_BYTES)
+    {
+        this->stopRecording(u"There isn't enough free disk space to record."_s);
+        return;
+    }
+    this->recordingPath_ = path;
+    this->recordingGap_.invalidate();
+    ++this->recordingID_;
+
+    // From what's on screen now, on into what's still to come. Nothing is on
+    // screen yet after reconnecting: then it's everything there is.
+    const auto now = this->getDouble("time-pos", -1);
+    const auto start =
+        now >= 0 ? QByteArray::number(now, 'f', 3) : QByteArray("0");
+    const auto file = QDir::toNativeSeparators(path).toUtf8();
+    // Captions can't be saved as a track of their own, and make the whole
+    // recording fail. They're still in the file, inside the video.
+    mpv().setOptionString(this->mpv_, "sid", "no");
+    const char *args[] = {"dump-cache", start.constData(), "no",
+                          file.constData(), nullptr};
+    if (const int error = mpv().commandAsync(this->mpv_, this->recordingID_,
+                                             static_cast<const char **>(args));
+        error < 0)
+    {
+        this->recordingFileDone(error);
+    }
+    // Once the recording is running they can come back
+    QTimer::singleShot(500, this, [this] {
+        this->applyCaptions();
+    });
+}
+
+void StreamPlayerWindow::stopRecording(const QString &why)
+{
+    if (!this->recording_)
+    {
+        return;
+    }
+    this->recording_ = false;
+    this->recordingStopReason_ = why;
+    if (this->mpv_ != nullptr)
+    {
+        mpv().setOptionString(this->mpv_, "demuxer-max-bytes", LOAD_AHEAD);
+    }
+    this->showRecordingState();
+    if (this->recordingPath_.isEmpty())
+    {
+        this->showRecordingResult();
+        return;
+    }
+    // The player answers once the file is finished
+    mpv().abortAsyncCommand(this->mpv_, this->recordingID_);
+}
+
+void StreamPlayerWindow::recordingFileDone(int error)
+{
+    const auto path = std::exchange(this->recordingPath_, {});
+    if (path.isEmpty())
+    {
+        return;
+    }
+    // A file that failed right away has nothing but a header
+    if (QFileInfo(path).size() > (error < 0 ? 64 * 1024 : 0))
+    {
+        this->recordedPath_ = path;
+        ++this->recordedFiles_;
+    }
+    else
+    {
+        QFile::remove(path);
+    }
+    if (!this->recording_)
+    {
+        this->showRecordingResult();
+        return;
+    }
+    if (error < 0 && this->streamLoaded_)
+    {
+        this->stopRecording(u"Couldn't save the recording to "_s +
+                            QDir::toNativeSeparators(path) + u'.');
+        return;
+    }
+    // The stream is reconnecting or changing quality: the next file starts
+    // once it's back
+    this->recordingGap_.start();
+}
+
+void StreamPlayerWindow::showRecordingResult()
+{
+    QStringList parts;
+    if (!this->recordingStopReason_.isEmpty())
+    {
+        parts.append(this->recordingStopReason_);
+    }
+    if (this->recordedFiles_ == 1)
+    {
+        parts.append(u"Recording saved to "_s +
+                     QDir::toNativeSeparators(this->recordedPath_) + u'.');
+    }
+    else if (this->recordedFiles_ > 1)
+    {
+        parts.append(
+            u"Recording saved as %1 files in "_s.arg(this->recordedFiles_) +
+            QDir::toNativeSeparators(QFileInfo(this->recordedPath_).path()) +
+            u'.');
+    }
+    else if (parts.isEmpty())
+    {
+        parts.append(u"Nothing was recorded."_s);
+    }
+    this->showNotice(parts.join(u' '), 10'000);
+}
+
+void StreamPlayerWindow::checkRecording()
+{
+    if (!this->recording_)
+    {
+        return;
+    }
+    this->showRecordingState();
+    if (this->recordingGap_.isValid())
+    {
+        if (this->recordingGap_.elapsed() > MAX_RECORDING_GAP_MS)
+        {
+            this->stopRecording(u"The stream was gone for 2 minutes, so "
+                                u"recording stopped."_s);
+        }
+        else if (this->streamLoaded_ && this->recordingGap_.elapsed() > 1000)
+        {
+            // The file ended although the stream goes on
+            this->startRecordingFile();
+        }
+        return;
+    }
+    // Every 5 seconds
+    if (++this->recordingCheckTicks_ >= 5000 / TICK_MS)
+    {
+        this->recordingCheckTicks_ = 0;
+        const QStorageInfo disk(QFileInfo(this->recordingPath_).path());
+        if (disk.isValid() && disk.bytesAvailable() < MIN_FREE_BYTES)
+        {
+            this->stopRecording(
+                u"The disk is almost full, so recording stopped."_s);
+        }
+    }
+}
+
+void StreamPlayerWindow::showRecordingState()
+{
+    this->record_->setChecked(this->recording_);
+    if (!this->recording_)
+    {
+        this->record_->setText(u"Record"_s);
+        this->record_->setStyleSheet({});
+        this->record_->setToolTip(
+            u"Save the stream as a video in Videos\\Terrino, starting from "
+            u"what's on screen (R)"_s);
+        return;
+    }
+    const auto seconds = this->recordingTime_.elapsed() / 1000;
+    const auto minutes = seconds / 60;
+    auto clock =
+        minutes >= 60
+            ? u"%1:%2"_s.arg(minutes / 60).arg(minutes % 60, 2, 10, QChar(u'0'))
+            : QString::number(minutes);
+    clock += u":%1"_s.arg(seconds % 60, 2, 10, QChar(u'0'));
+    const auto text = u"● "_s + clock;
+    if (this->record_->text() == text)
+    {
+        return;
+    }
+    if (this->record_->styleSheet().isEmpty())
+    {
+        this->record_->setStyleSheet(u"color: #ff5c5c;"_s);
+        this->record_->setToolTip(u"Stop recording (R)"_s);
+    }
+    this->record_->setText(text);
 }
 
 void StreamPlayerWindow::setStatus(const QString &text)

@@ -942,6 +942,8 @@ set(SOURCE_FILES
         widgets/StreamPlayer.hpp
         widgets/helper/LowLatencyHlsProxy.cpp
         widgets/helper/LowLatencyHlsProxy.hpp
+        widgets/helper/TsTimeline.cpp
+        widgets/helper/TsTimeline.hpp
         widgets/Notebook.cpp
         widgets/Notebook.hpp
         widgets/OverlayWindow.cpp
