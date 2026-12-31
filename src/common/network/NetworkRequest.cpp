@@ -156,6 +156,12 @@ NetworkRequest NetworkRequest::timeout(int ms) &&
     return std::move(*this);
 }
 
+NetworkRequest NetworkRequest::onlyTimeoutWhenStalled() &&
+{
+    this->data->onlyTimeoutWhenStalled = true;
+    return std::move(*this);
+}
+
 NetworkRequest NetworkRequest::cancelWith(std::stop_token cancellation) &&
 {
     this->data->cancellation = std::move(cancellation);

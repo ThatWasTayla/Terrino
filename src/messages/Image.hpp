@@ -131,6 +131,10 @@ public:
 
     void setPickerUrl(Url url);
 
+    /// A small file with only the first frame, for the emote menu to show
+    /// while the animation loads
+    void setPickerStillUrl(Url url);
+
     void releasePickerFrames();
 
     const Url &url() const;
@@ -188,6 +192,7 @@ private:
     const Url url_{};
 
     Url pickerUrl_{};
+    Url pickerStillUrl_{};
     qreal scale_{1};
 
     const qreal cacheScale_{1};
@@ -206,6 +211,7 @@ private:
     const bool streamingGif_{false};
     bool emotePicker_ = false;
     bool smoothPicker_ = false;
+    bool smallPickerStill_ = false;
     std::shared_ptr<detail::PickerImageReservation> pickerReservation_;
     std::stop_source pickerRequest_{std::nostopstate};
 

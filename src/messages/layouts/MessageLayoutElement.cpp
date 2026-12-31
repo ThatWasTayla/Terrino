@@ -1233,7 +1233,17 @@ QRegion ImageLayoutElement::paintAnimated(QPainter &painter, qreal yOffset,
             getApp()->getEmotes()->getGIFTimer()->shouldAnimate();
         if (animate)
         {
-            this->previewImage_->load();
+            // Get the still first, so every emote shows up quickly and the
+            // much bigger animations don't hold up the rest
+            if (!this->previewImage_->loaded())
+            {
+                this->image_->load();
+            }
+            if (this->image_->loaded() || this->image_->isEmpty() ||
+                this->previewImage_->loaded())
+            {
+                this->previewImage_->load();
+            }
         }
         else
         {
@@ -1254,10 +1264,16 @@ QRegion ImageLayoutElement::paintAnimated(QPainter &painter, qreal yOffset,
                 display = &this->hoverImage_;
             }
         }
-        auto pixmap = animate ? (*display)->pixmapOrLoad()
-                              : (*display)->firstPixmapOrLoad();
-        if (!pixmap &&
-            (this->image_->loaded() || !this->previewImage_->isLoading()))
+        std::optional<QPixmap> pixmap;
+        if (!animate)
+        {
+            pixmap = (*display)->firstPixmapOrLoad();
+        }
+        else if ((*display)->loaded())
+        {
+            pixmap = (*display)->pixmapOrLoad();
+        }
+        if (!pixmap)
         {
             pixmap = this->image_->firstPixmapOrLoad();
         }

@@ -4,8 +4,6 @@
 
 #include "messages/Image.hpp"
 
-#include "messages/StreamingGif.hpp"
-
 #include "Application.hpp"
 #include "common/Common.hpp"
 #include "common/network/NetworkRequest.hpp"
@@ -14,6 +12,7 @@
 #include "controllers/emotes/EmoteController.hpp"
 #include "debug/AssertInGuiThread.hpp"
 #include "debug/Benchmark.hpp"
+#include "messages/StreamingGif.hpp"
 #include "singletons/helper/GifTimer.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/WindowManager.hpp"
@@ -23,14 +22,14 @@
 #include "util/PostToThread.hpp"
 
 #include <boost/functional/hash.hpp>
-#include <QBuffer>
 #include <QApplication>
-#include <QtEndian>
+#include <QBuffer>
 #include <QFile>
 #include <QImageReader>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QtEndian>
 #include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
@@ -38,6 +37,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <deque>
+#include <functional>
 
 const auto IMAGE_POOL_CLEANUP_INTERVAL = std::chrono::minutes(1);
 
@@ -553,6 +554,75 @@ size_t &urlImageCacheInsertionsSinceSweep()
     return count;
 }
 
+/// Limits how many emote menu stills are downloaded at once. Stills that were
+/// scrolled away before their turn are skipped. (Animations are limited by
+/// PickerImageReservation.) Only used on the GUI thread
+class PickerStillQueue
+{
+public:
+    /// Has to be kept until the download is over
+    using Slot = std::shared_ptr<void>;
+
+    static constexpr int FULL_FILE = 4;
+
+    static PickerStillQueue &instance()
+    {
+        static PickerStillQueue queue;
+        return queue;
+    }
+
+    /// `weight` is 1 for small files that only have the still, and FULL_FILE if
+    /// the whole animation has to be downloaded for it
+    void add(int weight, std::stop_token cancellation,
+             std::function<void(Slot)> send)
+    {
+        assertInGuiThread();
+        this->waiting_.push_back(
+            {weight, std::move(cancellation), std::move(send)});
+        this->sendNext();
+    }
+
+    /// Animations wait for this, so they don't slow the stills down
+    bool almostDone() const
+    {
+        return this->waiting_.empty() && this->active_ <= ALMOST_DONE;
+    }
+
+private:
+    static constexpr int MAX_ACTIVE = 96;
+    static constexpr int ALMOST_DONE = 16;
+
+    struct Waiting {
+        int weight;
+        std::stop_token cancellation;
+        std::function<void(Slot)> send;
+    };
+
+    void sendNext()
+    {
+        while (this->active_ < MAX_ACTIVE && !this->waiting_.empty())
+        {
+            auto next = std::move(this->waiting_.front());
+            this->waiting_.pop_front();
+            if (next.cancellation.stop_requested())
+            {
+                continue;
+            }
+            this->active_ += next.weight;
+            next.send(
+                Slot(this, [weight = next.weight](PickerStillQueue *queue) {
+                    postToThread([queue, weight] {
+                        queue->active_ -= weight;
+                        queue->sendNext();
+                    });
+                }));
+        }
+    }
+
+    std::deque<Waiting> waiting_;
+    int active_ = 0;
+};
+
 bool shouldRetryImageLoad(const NetworkResult &result)
 {
     if (const auto status = result.status())
@@ -910,6 +980,12 @@ void Image::setPickerUrl(Url url)
     this->pickerUrl_ = std::move(url);
 }
 
+void Image::setPickerStillUrl(Url url)
+{
+    std::lock_guard lock(urlImageCacheMutex());
+    this->pickerStillUrl_ = std::move(url);
+}
+
 ImagePtr Image::getEmotePickerImage(bool still, bool smooth) const
 {
     assertInGuiThread();
@@ -918,16 +994,23 @@ ImagePtr Image::getEmotePickerImage(bool still, bool smooth) const
         return const_cast<Image *>(this)->shared_from_this();
     }
     Url pickerUrl;
+    bool smallStill = false;
     {
         std::lock_guard lock(urlImageCacheMutex());
         pickerUrl =
             this->pickerUrl_.string.isEmpty() ? this->url_ : this->pickerUrl_;
+        if (still && !this->pickerStillUrl_.string.isEmpty())
+        {
+            pickerUrl = this->pickerStillUrl_;
+            smallStill = true;
+        }
     }
     auto picker =
         ImagePtr(new Image(pickerUrl, this->cacheScale_,
                            this->cacheExpectedSize_, still, true, 256));
     picker->emotePicker_ = true;
     picker->smoothPicker_ = smooth;
+    picker->smallPickerStill_ = smallStill;
     picker->autoScale_ = this->autoScale_;
     picker->setFrameCacheLifetime(std::chrono::seconds(5));
     return picker;
@@ -997,6 +1080,10 @@ void Image::load() const
         if (this->emotePicker_ && !this->firstFrameOnly_ &&
             !this->pickerReservation_)
         {
+            if (!PickerStillQueue::instance().almostDone())
+            {
+                return;
+            }
             this2->pickerReservation_ =
                 detail::PickerImageReservation::acquire();
             if (!this2->pickerReservation_)
@@ -1725,35 +1812,64 @@ void Image::actuallyLoad(bool gifFallback)
     {
         const auto url =
             gifFallback ? this->streamingGifFallbackUrl() : this->url().string;
-        auto request =
-            NetworkRequest(url)
-                .concurrent()
-                .cache([](const QByteArray &data) {
-                    QBuffer buffer;
-                    buffer.setData(data);
-                    QImageReader reader(&buffer);
-                    return reader.canRead() && !reader.size().isEmpty();
-                })
-                .timeout(15000)
-                .maximumResponseSize(
-                    this->emotePicker_
-                        ? detail::PickerImageReservation::PER_IMAGE / 2
-                        : Image::maxBytesRam);
-        if (this->streamingGif_ || this->pickerCopy_)
+        auto send = [url, emotePicker = this->emotePicker_,
+                     streamingGif = this->streamingGif_,
+                     pickerCopy = this->pickerCopy_,
+                     cancellation = this->pickerRequest_.get_token(),
+                     onSuccess = std::move(onSuccess),
+                     onError = std::move(onError)](
+                        std::shared_ptr<void> slot) mutable {
+            auto request =
+                NetworkRequest(url)
+                    .concurrent()
+                    .cache([](const QByteArray &data) {
+                        QBuffer buffer;
+                        buffer.setData(data);
+                        QImageReader reader(&buffer);
+                        return reader.canRead() && !reader.size().isEmpty();
+                    })
+                    .timeout(15000)
+                    .onlyTimeoutWhenStalled()
+                    .maximumResponseSize(
+                        emotePicker
+                            ? detail::PickerImageReservation::PER_IMAGE / 2
+                            : Image::maxBytesRam);
+            if (streamingGif || pickerCopy)
+            {
+                request =
+                    std::move(request).maximumRedirectsAllowed(3).attribute(
+                        QNetworkRequest::RedirectPolicyAttribute,
+                        QNetworkRequest::SameOriginRedirectPolicy);
+            }
+            // Emote menu downloads are never stopped halfway: Qt 6.9 breaks
+            // the whole HTTP/2 connection, without closing it, if data still
+            // arrives for one of more than 100 stopped downloads. The finished
+            // ones are kept in the disk cache.
+            if (pickerCopy && !emotePicker)
+            {
+                request = std::move(request).cancelWith(cancellation);
+            }
+            if (slot)
+            {
+                request =
+                    std::move(request).finally([slot = std::move(slot)] {});
+            }
+            std::move(request)
+                .onSuccess(std::move(onSuccess))
+                .onError(std::move(onError))
+                .execute();
+        };
+
+        if (this->emotePicker_ && this->firstFrameOnly_)
         {
-            request = std::move(request).maximumRedirectsAllowed(3).attribute(
-                QNetworkRequest::RedirectPolicyAttribute,
-                QNetworkRequest::SameOriginRedirectPolicy);
+            PickerStillQueue::instance().add(
+                this->smallPickerStill_ ? 1 : PickerStillQueue::FULL_FILE,
+                this->pickerRequest_.get_token(), std::move(send));
         }
-        if (this->pickerCopy_)
+        else
         {
-            request =
-                std::move(request).cancelWith(this->pickerRequest_.get_token());
+            send(nullptr);
         }
-        std::move(request)
-            .onSuccess(std::move(onSuccess))
-            .onError(std::move(onError))
-            .execute();
     }
 }
 

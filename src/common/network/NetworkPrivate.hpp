@@ -67,6 +67,7 @@ public:
     std::unique_ptr<QHttpMultiPart, DeleteLater> multiPartPayload;
 
     std::optional<std::chrono::milliseconds> timeout{};
+    bool onlyTimeoutWhenStalled = false;
     std::optional<qsizetype> maximumResponseSize{};
 #ifndef NDEBUG
     bool ignoreSslErrors = false;

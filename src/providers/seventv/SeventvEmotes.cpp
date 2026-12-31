@@ -741,6 +741,23 @@ ImageSet SeventvEmotes::createImageSet(const QJsonObject &emoteData,
             Image::fromUrl({baseUrl % u'/' % imageName(file)}, scale,
                            {static_cast<int>(width), file["height"].toInt(16)});
         image->setFrameCacheLifetime(SEVENTV_DECODED_FRAME_CACHE_LIFETIME);
+        if (!useStatic)
+        {
+            // Animated 7TV emotes are often over 100 KB, their first frame is
+            // only a few KB
+            for (const auto &stillItem : files)
+            {
+                const auto still = stillItem.toObject();
+                const auto stillName = still["static_name"].toString();
+                if (still["format"].toString() == u"WEBP"_s &&
+                    still["width"] == file["width"] &&
+                    still["height"] == file["height"] && !stillName.isEmpty())
+                {
+                    image->setPickerStillUrl({baseUrl % u'/' % stillName});
+                    break;
+                }
+            }
+        }
         if (targetFormat == u"AVIF"_s && !useStatic)
         {
             for (const auto &alternativeItem : files)

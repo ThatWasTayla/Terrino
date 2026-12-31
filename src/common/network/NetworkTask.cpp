@@ -18,6 +18,8 @@
 #include <QSaveFile>
 #include <QtConcurrent>
 
+#include <chrono>
+
 #ifndef signals
 #    define signals public
 #endif
@@ -25,6 +27,8 @@
 #undef signals
 
 namespace {
+
+constexpr std::chrono::minutes MAX_SLOW_DOWNLOAD{2};
 
 const char *seventvHttp1Key(const QUrl &url)
 {
@@ -107,6 +111,19 @@ void NetworkTask::run()
                              this->timer_->start(*this->data_->timeout);
                          });
 #endif
+        if (this->data_->onlyTimeoutWhenStalled)
+        {
+            QObject::connect(this->reply_, &QNetworkReply::downloadProgress,
+                             this,
+                             [this, limit = QDeadlineTimer(MAX_SLOW_DOWNLOAD)](
+                                 qint64 received, qint64 /*total*/) {
+                                 if (received > 0 && !limit.hasExpired() &&
+                                     this->timer_->isActive())
+                                 {
+                                     this->timer_->start(*this->data_->timeout);
+                                 }
+                             });
+        }
     }
 
     QObject::connect(this->reply_, &QNetworkReply::finished, this,

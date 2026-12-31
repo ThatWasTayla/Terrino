@@ -67,6 +67,9 @@ public:
     NetworkRequest headerList(
         const std::vector<std::pair<QByteArray, QByteArray>> &headers) &&;
     NetworkRequest timeout(int ms) &&;
+    /// Restart the timeout whenever data arrives, so that a slow download
+    /// isn't stopped halfway. It's still stopped after two minutes
+    NetworkRequest onlyTimeoutWhenStalled() &&;
     NetworkRequest maximumResponseSize(qsizetype bytes) &&;
     NetworkRequest maximumRedirectsAllowed(int maximum) &&;
     NetworkRequest concurrent() &&;
