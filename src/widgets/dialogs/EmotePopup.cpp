@@ -634,6 +634,8 @@ EmotePopup::EmotePopup(QWidget *parent)
     this->gifPage_ = new QWidget;
     auto *gifLayout = new QVBoxLayout(this->gifPage_);
     gifLayout->setContentsMargins(0, 0, 0, 0);
+    // Loads the tab when it's opened, like the emote tabs in makeView
+    this->gifPage_->installEventFilter(this);
     this->notebook_->addPage(this->gifPage_, "GIFs");
 
     this->notebook_->select(this->subEmotesView_);
