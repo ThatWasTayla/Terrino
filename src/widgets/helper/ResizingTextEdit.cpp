@@ -409,6 +409,11 @@ void ResizingTextEdit::keyPressEvent(QKeyEvent *event)
 
     if (doComplete)
     {
+        // Tab stays in the chat box, even with nothing to complete. Otherwise
+        // the window around it gets the key and focuses its next button, which
+        // ends the completion and hides the emote preview.
+        event->accept();
+
         // check if there is a completer
         if (!this->completer_)
         {
