@@ -532,6 +532,7 @@ void GeneralPage::initLayout(GeneralPageView &layout)
             "Mention",
             "Ignore",
             "Context menu",
+            "Mention without @",
         },
         s.usernameRightClickBehavior,
         [](auto index) {
@@ -550,6 +551,7 @@ void GeneralPage::initLayout(GeneralPageView &layout)
             "Mention",
             "Ignore",
             "Context menu",
+            "Mention without @",
         },
         s.usernameRightClickModifierBehavior,
         [](auto index) {

@@ -86,6 +86,7 @@ enum UsernameRightClickBehavior : int {
     Mention = 1,
     Ignore = 2,
     ContextMenu = 3,
+    MentionWithoutAt = 4,
 };
 
 enum class TwitchReadConnectionMode : uint8_t {

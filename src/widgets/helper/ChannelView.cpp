@@ -7470,40 +7470,38 @@ void ChannelView::handleMouseClick(QMouseEvent *event,
                         QString::compare(link.value,
                                          layout->getMessage()->loginName,
                                          Qt::CaseInsensitive) == 0;
-                    UsernameRightClickBehavior action =
-                        UsernameRightClickBehavior::Mention;
-                    if (canReply)
+                    Qt::KeyboardModifier userSpecifiedModifier =
+                        getSettings()->usernameRightClickModifier;
+
+                    if (userSpecifiedModifier ==
+                        Qt::KeyboardModifier::NoModifier)
                     {
-                        Qt::KeyboardModifier userSpecifiedModifier =
-                            getSettings()->usernameRightClickModifier;
+                        qCWarning(chatterinoCommon)
+                            << "sanity check failed: "
+                               "invalid settings detected "
+                               "Settings::usernameRightClickModifier is "
+                               "NoModifier, which should never happen";
+                        return;
+                    }
 
-                        if (userSpecifiedModifier ==
-                            Qt::KeyboardModifier::NoModifier)
-                        {
-                            qCWarning(chatterinoCommon)
-                                << "sanity check failed: "
-                                   "invalid settings detected "
-                                   "Settings::usernameRightClickModifier is "
-                                   "NoModifier, which should never happen";
-                            return;
-                        }
+                    Qt::KeyboardModifiers modifiers{userSpecifiedModifier};
+                    auto isModifierHeld = event->modifiers() == modifiers;
 
-                        Qt::KeyboardModifiers modifiers{userSpecifiedModifier};
-                        auto isModifierHeld = event->modifiers() == modifiers;
-
-                        if (isModifierHeld)
-                        {
-                            action = getSettings()
-                                         ->usernameRightClickModifierBehavior;
-                        }
-                        else
-                        {
-                            action = getSettings()->usernameRightClickBehavior;
-                        }
+                    UsernameRightClickBehavior action =
+                        isModifierHeld
+                            ? getSettings()->usernameRightClickModifierBehavior
+                            : getSettings()->usernameRightClickBehavior;
+                    if (!canReply &&
+                        action != UsernameRightClickBehavior::MentionWithoutAt)
+                    {
+                        // Names inside someone else's message are always
+                        // mentioned, with or without an @
+                        action = UsernameRightClickBehavior::Mention;
                     }
                     switch (action)
                     {
-                        case UsernameRightClickBehavior::Mention: {
+                        case UsernameRightClickBehavior::Mention:
+                        case UsernameRightClickBehavior::MentionWithoutAt: {
                             if (split == nullptr)
                             {
                                 return;
@@ -7514,7 +7512,7 @@ void ChannelView::handleMouseClick(QMouseEvent *event,
                                 return;
                             }
 
-                            // Insert @username into split input
+                            // Insert the username into split input
                             const bool commaMention =
                                 getSettings()->mentionUsersWithComma;
                             const bool isFirstWord =
@@ -7531,15 +7529,19 @@ void ChannelView::handleMouseClick(QMouseEvent *event,
                             {
                                 mentionTarget = message.displayName;
                             }
-                            if (layout->getMessage()->platform ==
-                                    MessagePlatform::YouTube &&
+                            const bool withoutAt =
+                                action ==
+                                UsernameRightClickBehavior::MentionWithoutAt;
+                            if ((withoutAt || layout->getMessage()->platform ==
+                                                  MessagePlatform::YouTube) &&
                                 mentionTarget.startsWith(u'@'))
                             {
                                 mentionTarget.remove(0, 1);
                             }
                             auto userMention = formatUserMention(
                                 mentionTarget, isFirstWord, commaMention);
-                            insertText("@" + userMention + " ");
+                            insertText((withoutAt ? "" : "@") + userMention +
+                                       " ");
                         }
                         break;
 
