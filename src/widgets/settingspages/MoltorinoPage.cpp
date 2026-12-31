@@ -2120,7 +2120,8 @@ MoltorinoPage::MoltorinoPage()
 
     this->moderationView_->addTitle("Bulk moderation");
     this->moderationView_->addDescription(
-        "Preview and run bulk moderation with /nuke.");
+        "Preview and run bulk moderation with /nuke. Separate several texts "
+        "with |, like /nuke bots|free viewers ban 30s.");
 
     SettingWidget::checkbox("Preview /nuke targets while typing",
                             s.nukePreviewEnabled)

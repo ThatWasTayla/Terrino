@@ -59,14 +59,21 @@ enum class NukeAction {
     Delete,
 };
 
+/// One of the texts to look for, "a" or "b" in "/nuke a|b ban 30s"
+struct NukeTerm {
+    QString text;
+    /// Quoted terms have to be the whole message
+    bool exact = false;
+};
+
 struct ParseResult {
     bool isNuke = false;
     bool isStop = false;
     bool complete = false;
     QString error;
 
-    QString targetText;
-    bool exact = false;
+    /// A message that matches any of these is a target
+    QVector<NukeTerm> terms;
     NukeAction action = NukeAction::Timeout;
     int timeoutSeconds = 0;
     int rangeSeconds = 0;
@@ -164,8 +171,9 @@ QString usage()
 {
     return QStringLiteral(
         "Usage: /nuke <text> <timeout|ban|delete> <range> [reason], for "
-        "example /nuke bots 10m 30s spam bots. Use /nuke stop to cancel "
-        "active nukes.");
+        "example /nuke bots 10m 30s spam bots. Separate several texts with "
+        "|, for example /nuke bots|free viewers ban 30s. Use /nuke stop to "
+        "cancel active nukes.");
 }
 
 QString spamUsage()
@@ -476,6 +484,17 @@ bool emoteOrEmojiMatches(const QString &rawTarget, const QString &text)
     return clean(text).contains(clean(target));
 }
 
+bool termMatches(const NukeTerm &term, const QString &text)
+{
+    if (term.exact)
+    {
+        return normalizeExact(text) == normalizeExact(term.text);
+    }
+
+    return emoteOrEmojiMatches(term.text, text) ||
+           looseMessageMatches(term.text, text);
+}
+
 bool messageMatches(const ParseResult &plan, const MessagePtr &message)
 {
     if (message == nullptr)
@@ -483,19 +502,9 @@ bool messageMatches(const ParseResult &plan, const MessagePtr &message)
         return false;
     }
 
-    if (!plan.exact &&
-        emoteOrEmojiMatches(plan.targetText, message->messageText))
-    {
-        return true;
-    }
-
-    if (plan.exact)
-    {
-        return normalizeExact(message->messageText) ==
-               normalizeExact(plan.targetText);
-    }
-
-    return looseMessageMatches(plan.targetText, message->messageText);
+    return std::ranges::any_of(plan.terms, [&](const NukeTerm &term) {
+        return termMatches(term, message->messageText);
+    });
 }
 
 bool hasBadge(const MessagePtr &message, const QString &badgeName)
@@ -683,11 +692,108 @@ NukeMatches collectPastMatches(const ParseResult &plan,
     return matches;
 }
 
-void setPreviewTarget(ParseResult &result, const QStringList &targetWords,
-                      const QString &rawRest)
+/// Stand-ins used while parsing. They're Unicode noncharacters, so they can't
+/// be part of real text.
+/// A | between two terms, as opposed to one that's part of a term
+constexpr QChar TERM_SEPARATOR(0xFDD0);
+/// In front of terms that start with a quote
+constexpr QChar QUOTED_TERM(0xFDD1);
+
+/// Marks the | between terms and the quotes that start a term, since splitting
+/// the command into words drops the quotes. A | in quotes and the one in the
+/// :| and :-| emotes are part of the term.
+QString markTerms(QString text)
 {
-    result.targetText = targetWords.join(QLatin1Char(' ')).trimmed();
-    result.exact = rawRest.startsWith(QLatin1Char('"'));
+    text.remove(TERM_SEPARATOR);
+    text.remove(QUOTED_TERM);
+
+    QString marked;
+    marked.reserve(text.size() + 8);
+    // Quotes work like in QProcess::splitCommand
+    int quoteCount = 0;
+    bool inQuote = false;
+    bool termStart = true;
+    qsizetype emoteEnd = -1;
+
+    for (qsizetype i = 0; i < text.size(); ++i)
+    {
+        const auto ch = text.at(i);
+        if (ch == u'"')
+        {
+            if (termStart)
+            {
+                marked.append(QUOTED_TERM);
+                termStart = false;
+            }
+            quoteCount = (quoteCount + 1) % 3;
+            marked.append(ch);
+            continue;
+        }
+        if (quoteCount == 1)
+        {
+            inQuote = !inQuote;
+        }
+        quoteCount = 0;
+
+        if (!inQuote && ch == u'|' && i != emoteEnd)
+        {
+            marked.append(TERM_SEPARATOR);
+            termStart = true;
+            continue;
+        }
+
+        if (!inQuote && ch == u':' &&
+            (i == 0 || text.at(i - 1).isSpace() || text.at(i - 1) == u'|'))
+        {
+            const auto rest = QStringView(text).mid(i);
+            for (const auto emote : {QStringView(u":|"), QStringView(u":-|")})
+            {
+                const auto size = emote.size();
+                if (rest.startsWith(emote) &&
+                    (rest.size() == size || rest.at(size).isSpace() ||
+                     rest.at(size) == u'|'))
+                {
+                    emoteEnd = i + size - 1;
+                }
+            }
+        }
+
+        marked.append(ch);
+        if (!ch.isSpace())
+        {
+            termStart = false;
+        }
+    }
+
+    return marked;
+}
+
+/// Undoes markTerms for text that isn't a term
+QString unmarkTerms(QString text)
+{
+    text.replace(TERM_SEPARATOR, u'|');
+    text.remove(QUOTED_TERM);
+    return text;
+}
+
+/// Empty terms are dropped, "/nuke a|" must not match everything.
+void setTerms(ParseResult &result, const QStringList &targetWords)
+{
+    result.terms.clear();
+    const auto parts = targetWords.join(QLatin1Char(' ')).split(TERM_SEPARATOR);
+    for (const auto &part : parts)
+    {
+        NukeTerm term{
+            .text = part.trimmed(),
+            .exact = part.trimmed().startsWith(QUOTED_TERM),
+        };
+        term.text = term.text.remove(QUOTED_TERM).trimmed();
+        // Also drops terms made of invisible characters only
+        if (!normalizeExact(term.text).isEmpty())
+        {
+            result.terms.push_back(term);
+        }
+    }
 }
 
 ParseResult parseNukeInput(const QString &input, bool allowPartialPreview)
@@ -709,44 +815,48 @@ ParseResult parseNukeInput(const QString &input, bool allowPartialPreview)
 
     result.isNuke = true;
 
-    auto words = QProcess::splitCommand(trimmed);
+    const auto rawRest =
+        firstSpace < 0 ? QString() : trimmed.mid(firstSpace).trimmed();
+
+    auto words = QProcess::splitCommand(markTerms(rawRest));
+    words.prepend(commandName);
 
     // Anything after "<action> <range>" is the reason. Look for the last
     // action and range pair, so the text itself can be anything.
     for (auto i = words.size() - 2; i >= 2; --i)
     {
         ParseResult probe;
-        const auto range = parseDurationToSeconds(words.at(i + 1).toLower());
-        if (parseActionText(words.at(i).toLower(), probe) && range > 0 &&
-            range <= MAX_NUKE_RANGE_SECONDS)
+        const auto range =
+            parseDurationToSeconds(unmarkTerms(words.at(i + 1)).toLower());
+        if (parseActionText(unmarkTerms(words.at(i)).toLower(), probe) &&
+            range > 0 && range <= MAX_NUKE_RANGE_SECONDS)
         {
-            result.reason = words.mid(i + 2).join(QLatin1Char(' ')).trimmed();
+            result.reason =
+                unmarkTerms(words.mid(i + 2).join(QLatin1Char(' '))).trimmed();
             words = words.mid(0, i + 2);
             break;
         }
     }
 
     if (words.size() == 2 &&
-        words.at(1).compare(QStringLiteral("stop"), Qt::CaseInsensitive) == 0)
+        unmarkTerms(words.at(1))
+                .compare(QStringLiteral("stop"), Qt::CaseInsensitive) == 0)
     {
         result.isStop = true;
         result.complete = true;
         return result;
     }
 
-    const auto rawRest =
-        firstSpace < 0 ? QString() : trimmed.mid(firstSpace).trimmed();
-
     auto completeWithDefaultRange = [&](const QStringList &targetWords,
                                         const QString &actionText) {
         ParseResult preview = result;
-        if (!parseActionText(actionText.toLower(), preview))
+        if (!parseActionText(unmarkTerms(actionText).toLower(), preview))
         {
             return std::optional<ParseResult>{};
         }
 
-        setPreviewTarget(preview, targetWords, rawRest);
-        if (preview.targetText.isEmpty())
+        setTerms(preview, targetWords);
+        if (preview.terms.isEmpty())
         {
             return std::optional<ParseResult>{};
         }
@@ -773,8 +883,8 @@ ParseResult parseNukeInput(const QString &input, bool allowPartialPreview)
             return result;
         }
 
-        setPreviewTarget(result, words.mid(1), rawRest);
-        if (result.targetText.isEmpty())
+        setTerms(result, words.mid(1));
+        if (result.terms.isEmpty())
         {
             return result;
         }
@@ -783,10 +893,10 @@ ParseResult parseNukeInput(const QString &input, bool allowPartialPreview)
         return result;
     }
 
-    const auto rangeText = words.at(words.size() - 1).toLower();
-    const auto actionText = words.at(words.size() - 2).toLower();
-    setPreviewTarget(result, words.mid(1, words.size() - 3), rawRest);
-    if (result.targetText.isEmpty())
+    const auto rangeText = unmarkTerms(words.at(words.size() - 1)).toLower();
+    const auto actionText = unmarkTerms(words.at(words.size() - 2)).toLower();
+    setTerms(result, words.mid(1, words.size() - 3));
+    if (result.terms.isEmpty())
     {
         result.error = usage();
         return result;
@@ -829,13 +939,24 @@ ParseResult parseNukeInput(const QString &input, bool allowPartialPreview)
     return result;
 }
 
+/// " (3 terms)", or nothing for a single term
+QString termCountSuffix(const ParseResult &plan)
+{
+    if (plan.terms.size() < 2)
+    {
+        return {};
+    }
+    return QStringLiteral(" (%1 terms)").arg(plan.terms.size());
+}
+
 QString previewStatus(const ParseResult &plan, const NukeMatches &matches)
 {
     const auto rangeText = formatNukeRange(plan.rangeSeconds);
+    const auto terms = termCountSuffix(plan);
     if (matches.highlightedMessageIDs.isEmpty())
     {
-        return QStringLiteral("Nuke preview: no matching messages in last %1")
-            .arg(rangeText);
+        return QStringLiteral("Nuke preview%1: no matching messages in last %2")
+            .arg(terms, rangeText);
     }
 
     QString targetCount;
@@ -876,12 +997,12 @@ QString previewStatus(const ParseResult &plan, const NukeMatches &matches)
 
     if (skipped.isEmpty())
     {
-        return QStringLiteral("Nuke preview: %1 targeted in last %2")
-            .arg(targetCount, rangeText);
+        return QStringLiteral("Nuke preview%1: %2 targeted in last %3")
+            .arg(terms, targetCount, rangeText);
     }
 
-    return QStringLiteral("Nuke preview: %1 targeted in last %2, %3 skipped")
-        .arg(targetCount, rangeText, skipped.join(QStringLiteral(", ")));
+    return QStringLiteral("Nuke preview%1: %2 targeted in last %3, %4 skipped")
+        .arg(terms, targetCount, rangeText, skipped.join(QStringLiteral(", ")));
 }
 
 QString channelKey(TwitchChannel *channel)
@@ -1295,8 +1416,9 @@ void startNukeJob(const CommandContext &ctx, const ParseResult &plan)
 
     const auto targetCount = job->queuedActions;
     ctx.channel->addSystemMessage(
-        QStringLiteral("Nuke armed for %1s: %2 past target%3 queued.")
+        QStringLiteral("Nuke armed for %1s%2: %3 past target%4 queued.")
             .arg(plan.rangeSeconds)
+            .arg(termCountSuffix(plan))
             .arg(targetCount)
             .arg(targetCount == 1 ? "" : "s"));
 
