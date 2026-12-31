@@ -1016,6 +1016,11 @@ TwitchChannel::TwitchChannel(const QString &name, bool anonymous)
             this->refreshPubSub();
         },
         this->signalHolder_);
+    getSettings()->streamPlayerFollowRaids.connect(
+        [this](const auto &, auto) {
+            this->refreshPubSub();
+        },
+        this->signalHolder_, false);
 
     this->refreshPubSub();
     // We can safely ignore this signal connection since it's a private signal, meaning
@@ -4070,6 +4075,12 @@ void TwitchChannel::refreshPubSub()
         getApp()->getTwitchPubSub()->listenToPinnedChatUpdates(roomId);
     }
 
+    // The stream player follows raids without a login, too
+    if (getSettings()->streamPlayerFollowRaids)
+    {
+        getApp()->getTwitchPubSub()->listenToRaids(roomId);
+    }
+
     if (this->isReadingAnonymously())
     {
         resetEventSubHandles();
@@ -5942,6 +5953,7 @@ void TwitchChannel::handleRaidUpdate(const QJsonObject &payload)
             builder->modActionName = QStringLiteral("raid");
             builder->modActionTarget = event.targetLogin;
             this->addMessage(builder.release(), MessageContext::Original);
+            this->raidWentThrough.invoke(event);
         }
         this->clearActiveRaid();
         return;

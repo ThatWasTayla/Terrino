@@ -1218,6 +1218,8 @@ public:
     BoolSetting streamPlayerShowChat{"/terrino/player/showChat", false};
     IntSetting streamPlayerChatWidth{"/terrino/player/chatWidth", 340};
     BoolSetting streamPlayerAlwaysOnTop{"/terrino/player/alwaysOnTop", false};
+    /// Twitch: when the channel raids someone, play that channel instead
+    BoolSetting streamPlayerFollowRaids{"/terrino/player/followRaids", false};
     BoolSetting streamPlayerShowStats{"/terrino/player/showStats", true};
     /// Start at the newest part of the stream instead of a few seconds back
     BoolSetting streamPlayerLowLatencyStart{"/terrino/player/lowLatencyStart",

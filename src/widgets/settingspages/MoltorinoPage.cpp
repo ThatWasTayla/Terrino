@@ -2431,6 +2431,14 @@ MoltorinoPage::MoltorinoPage()
                      "you get no ads anyway. Applies when a stream starts.")
         ->addTo(*view);
 
+    SettingWidget::checkbox("Follow raids", s.streamPlayerFollowRaids)
+        ->setTooltip("When the Twitch channel you're watching raids another "
+                     "channel, switch the player and its chat to that channel. "
+                     "Nothing happens if the raid is cancelled. A recording is "
+                     "finished and saved before switching. Players inside a "
+                     "split or Mod View stay on their channel.")
+        ->addTo(*view);
+
     SettingWidget::checkbox("Smooth motion", s.streamPlayerSmoothMotion)
         ->setTooltip("Time the video to your monitor's refresh rate, so "
                      "motion is even and speeding up to catch up isn't "

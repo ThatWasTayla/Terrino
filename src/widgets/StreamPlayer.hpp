@@ -8,6 +8,7 @@
 
 #include "widgets/BaseWidget.hpp"
 
+#include <pajlada/signals/signalholder.hpp>
 #include <QElapsedTimer>
 #include <QPointer>
 #include <QStandardPaths>
@@ -107,10 +108,15 @@ private:
     /// Seconds behind live, when the playlist has time stamps
     std::optional<double> currentDelay(double buffered) const;
     void setStatus(const QString &text);
+    void showStatus();
     void checkCaptions();
     void applyCaptions();
     void setChatVisible(bool visible);
     std::shared_ptr<Channel> chatChannel();
+    /// Starts or stops waiting for this channel to raid someone
+    void watchRaids();
+    /// Plays the channel that was raided instead, video and chat
+    void followRaid(const QString &login, const QString &displayName);
     void applyAlwaysOnTop();
     void command(const QStringList &args);
     /// Saves the current frame to Pictures/Terrino and
@@ -209,6 +215,17 @@ private:
     /// A full split (header, input, usercards), like one in a tab
     QPointer<QWidget> chatView_;
     std::shared_ptr<Channel> chatChannel_;
+
+    // Following raids
+    pajlada::Signals::SignalHolder settingConnections_;
+    pajlada::Signals::SignalHolder raidConnections_;
+    /// Shown with the status for a while after following a raid, so loading
+    /// the next stream doesn't hide it
+    QString raidNotice_;
+    QTimer raidNoticeTimer_;
+    QString statusText_;
+    /// Leave the next stream paused when it loads
+    bool keepPaused_ = false;
     int captionTrack_ = -1;
     int captionCheckTicks_ = 0;
 };

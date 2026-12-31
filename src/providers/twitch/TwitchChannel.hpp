@@ -589,6 +589,8 @@ public:
     pajlada::Signals::NoArgSignal channelPointsChanged;
     pajlada::Signals::NoArgSignal followingStatusChanged;
     pajlada::Signals::NoArgSignal raidChanged;
+    /// This channel's raid went through. Not sent for cancelled raids.
+    pajlada::Signals::Signal<const RaidEvent &> raidWentThrough;
     pajlada::Signals::NoArgSignal hypeTrainChanged;
 
     const QString &lastChannelPointsError() const

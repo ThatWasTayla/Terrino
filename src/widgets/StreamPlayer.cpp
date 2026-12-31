@@ -222,11 +222,18 @@ constexpr auto LOAD_AHEAD_RECORDING = "512MiB";
 constexpr qint64 MIN_FREE_BYTES = 500LL * 1000 * 1000;
 /// Recording stops when the stream is gone for this long
 constexpr int MAX_RECORDING_GAP_MS = 120'000;
+/// How long the player says that it followed a raid
+constexpr int RAID_NOTICE_MS = 12'000;
 
 QHash<QString, QPointer<chatterino::StreamPlayerWindow>> &openPlayers()
 {
     static QHash<QString, QPointer<chatterino::StreamPlayerWindow>> players;
     return players;
+}
+
+QString playerKey(chatterino::StreamPlatform platform, const QString &name)
+{
+    return QString::number(static_cast<int>(platform)) + u':' + name;
 }
 
 /// yt-dlp next to Terrino.exe, or on the PATH
@@ -289,7 +296,7 @@ void StreamPlayerWindow::showFor(StreamPlatform platform, const QString &source)
     const auto name = platform == StreamPlatform::YouTube
                           ? source.trimmed()
                           : source.trimmed().toLower();
-    const auto key = QString::number(static_cast<int>(platform)) + u':' + name;
+    const auto key = playerKey(platform, name);
     if (auto existing = openPlayers().value(key))
     {
         existing->showNormal();
@@ -572,6 +579,22 @@ StreamPlayerWindow::StreamPlayerWindow(StreamPlatform platform, QString login,
     QObject::connect(&this->retry_, &QTimer::timeout, this, [this] {
         this->startStream();
     });
+
+    this->raidNoticeTimer_.setSingleShot(true);
+    this->raidNoticeTimer_.setInterval(RAID_NOTICE_MS);
+    QObject::connect(&this->raidNoticeTimer_, &QTimer::timeout, this, [this] {
+        this->raidNotice_.clear();
+        this->showStatus();
+    });
+    // Players in a split or a Mod View panel belong to that channel
+    if (!this->embedded_ && this->platform_ == StreamPlatform::Twitch)
+    {
+        getSettings()->streamPlayerFollowRaids.connect(
+            [this](const auto &, auto) {
+                this->watchRaids();
+            },
+            this->settingConnections_);
+    }
 }
 
 StreamPlayerWindow::~StreamPlayerWindow()
@@ -1530,8 +1553,9 @@ void StreamPlayerWindow::playVariant(int index)
     // Recording turns the captions track off for a moment
     mpv().setOptionString(this->mpv_, "sid", "auto");
     this->command({u"loadfile"_s, url});
-    this->setFlag("pause", false);
-    this->pause_->setText(u"Pause"_s);
+    const bool paused = std::exchange(this->keepPaused_, false);
+    this->setFlag("pause", paused);
+    this->pause_->setText(paused ? u"Play"_s : u"Pause"_s);
     this->setStatus(u"Loading "_s + this->variants_.at(index).name + u"..."_s);
 }
 
@@ -1783,6 +1807,97 @@ void StreamPlayerWindow::setChatVisible(bool visible)
     }
 }
 
+void StreamPlayerWindow::watchRaids()
+{
+    this->raidConnections_.clear();
+    if (!getSettings()->streamPlayerFollowRaids)
+    {
+        return;
+    }
+    // Twitch tells every viewer about raids, but only once the channel's chat
+    // is open here. The player keeps it open, also when it doesn't show it.
+    auto channel =
+        std::dynamic_pointer_cast<TwitchChannel>(this->chatChannel());
+    if (!channel)
+    {
+        return;
+    }
+    this->raidConnections_.managedConnect(
+        channel->raidWentThrough, [this](const TwitchChannel::RaidEvent &raid) {
+            // Following changes the channel and this connection, so not while
+            // the channel is still telling everyone
+            QTimer::singleShot(
+                0, this,
+                [this, from = this->login_, login = raid.targetLogin.toLower(),
+                 name = raid.targetDisplayName] {
+                    if (from == this->login_)
+                    {
+                        this->followRaid(login, name);
+                    }
+                });
+        });
+}
+
+void StreamPlayerWindow::followRaid(const QString &login,
+                                    const QString &displayName)
+{
+    static const QRegularExpression valid(u"^[a-z0-9_]{1,25}$"_s);
+    if (login == this->login_ || !valid.match(login).hasMatch())
+    {
+        return;
+    }
+    const auto name = displayName.isEmpty() ? login : displayName;
+    const auto key = playerKey(StreamPlatform::Twitch, login);
+    if (openPlayers().value(key) != nullptr)
+    {
+        // Two players with the same stream would only echo each other
+        this->raidNotice_ = this->login_ + u" raided "_s + name +
+                            u", which is already open in another player."_s;
+        this->raidNoticeTimer_.start();
+        this->showStatus();
+        return;
+    }
+
+    // What the player still had to say about the old stream
+    this->handleEvents();
+    this->raidNotice_ = this->login_ + u" raided "_s + name + u'.';
+    this->raidNoticeTimer_.start();
+    // Finishes the file; where it was saved is added to the notice
+    this->stopRecording();
+
+    this->retry_.stop();
+    this->streamLoaded_ = false;
+    this->currentVariant_ = -1;
+    this->variants_.clear();
+    this->quality_->clear();
+    this->captionTrack_ = -1;
+    this->captions_->setEnabled(false);
+    this->stats_->clear();
+    this->lastGoodDelay_ = 2.0;
+    this->wasInAd_ = false;
+    this->adStatusShown_ = false;
+    this->keepPaused_ = this->pause_->text() == u"Play"_s;
+    if (this->proxy_ != nullptr)
+    {
+        this->proxy_->stop();
+    }
+    this->command({u"stop"_s});
+
+    openPlayers().remove(this->key_);
+    this->key_ = key;
+    openPlayers().insert(key, this);
+    this->login_ = login;
+    this->setWindowTitle(this->login_ + u" - Terrino player"_s);
+
+    this->chatChannel_.reset();
+    if (auto *split = dynamic_cast<Split *>(this->chatView_.data()))
+    {
+        split->setChannel(IndirectChannel(this->chatChannel()));
+    }
+    this->watchRaids();
+    this->startStream();
+}
+
 void StreamPlayerWindow::handleEvents()
 {
     if (this->mpv_ == nullptr)
@@ -1986,7 +2101,7 @@ void StreamPlayerWindow::takeScreenshot()
         this->setStatus(
             u"Couldn't take a screenshot. Is the stream playing?"_s);
         QTimer::singleShot(4000, this, [this] {
-            if (this->status_->text().startsWith(u"Couldn't take"_s))
+            if (this->statusText_.startsWith(u"Couldn't take"_s))
             {
                 this->setStatus({});
             }
@@ -2038,7 +2153,7 @@ void StreamPlayerWindow::showNotice(const QString &text, int milliseconds)
 {
     this->setStatus(text);
     QTimer::singleShot(milliseconds, this, [this, text] {
-        if (this->status_->text() == text)
+        if (this->statusText_ == text)
         {
             this->setStatus({});
         }
@@ -2206,6 +2321,14 @@ void StreamPlayerWindow::showRecordingResult()
     {
         parts.append(u"Nothing was recorded."_s);
     }
+    if (!this->raidNotice_.isEmpty())
+    {
+        // The next stream is loading, which would replace a normal notice
+        this->raidNotice_ += u' ' + parts.join(u' ');
+        this->raidNoticeTimer_.start();
+        this->showStatus();
+        return;
+    }
     this->showNotice(parts.join(u' '), 10'000);
 }
 
@@ -2277,8 +2400,16 @@ void StreamPlayerWindow::showRecordingState()
 
 void StreamPlayerWindow::setStatus(const QString &text)
 {
-    this->status_->setText(text);
-    this->status_->setVisible(!text.isEmpty());
+    this->statusText_ = text;
+    this->showStatus();
+}
+
+void StreamPlayerWindow::showStatus()
+{
+    QStringList lines{this->raidNotice_, this->statusText_};
+    lines.removeAll(QString());
+    this->status_->setText(lines.join(u'\n'));
+    this->status_->setVisible(!lines.isEmpty());
 }
 
 void StreamPlayerWindow::applyAlwaysOnTop()
