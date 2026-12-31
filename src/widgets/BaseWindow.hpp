@@ -54,6 +54,12 @@ public:
                         QWidget *parent = nullptr);
     ~BaseWindow() override;
 
+    /// Changes the zoom one step if Ctrl is held, for a wheel event that no
+    /// child widget used
+    static void zoomWithWheel(const QWheelEvent &event);
+    /// Sets the scale of everything inside `root`, except other windows
+    static void applyScaleRecursive(QObject *root, float scale);
+
     void setInitialBounds(QRect bounds, widgets::BoundsChecking mode);
     QRect getBounds() const;
 
@@ -163,8 +169,6 @@ private:
 
     void calcButtonsSizes();
     void drawCustomWindowFrame(QPainter &painter);
-
-    static void applyScaleRecursive(QObject *root, float scale);
 
     bool handleSHOWWINDOW(MSG *msg);
     bool handleSIZE(MSG *msg);

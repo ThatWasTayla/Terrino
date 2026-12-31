@@ -677,15 +677,19 @@ bool BaseWindow::event(QEvent *event)
 
 void BaseWindow::wheelEvent(QWheelEvent *event)
 {
+    BaseWindow::zoomWithWheel(*event);
+}
 
-    if (event->angleDelta().x() != 0)
+void BaseWindow::zoomWithWheel(const QWheelEvent &event)
+{
+    if (event.angleDelta().x() != 0)
     {
         return;
     }
 
-    if (event->modifiers() & Qt::ControlModifier)
+    if (event.modifiers() & Qt::ControlModifier)
     {
-        if (event->angleDelta().y() > 0)
+        if (event.angleDelta().y() > 0)
         {
             getSettings()->setClampedUiScale(
                 getSettings()->getClampedUiScale() + 0.1);

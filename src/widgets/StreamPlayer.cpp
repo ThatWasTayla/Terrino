@@ -23,6 +23,7 @@
 #include "providers/youtube/YouTubeChatServer.hpp"
 #include "singletons/Settings.hpp"
 #include "util/Twitch.hpp"
+#include "widgets/BaseWindow.hpp"
 #include "widgets/helper/LowLatencyHlsProxy.hpp"
 #include "widgets/splits/Split.hpp"
 
@@ -60,6 +61,7 @@
 #include <QUrl>
 #include <QUrlQuery>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 
 #include <algorithm>
 #include <cmath>
@@ -373,7 +375,7 @@ StreamPlayerWindow *StreamPlayerWindow::createEmbedded(const Channel &channel,
 
 StreamPlayerWindow::StreamPlayerWindow(StreamPlatform platform, QString login,
                                        QWidget *embedParent)
-    : QWidget(embedParent, embedParent != nullptr ? Qt::Widget : Qt::Window)
+    : BaseWidget(embedParent, embedParent != nullptr ? Qt::Widget : Qt::Window)
     , embedded_(embedParent != nullptr)
     , platform_(platform)
     , login_(std::move(login))
@@ -383,6 +385,18 @@ StreamPlayerWindow::StreamPlayerWindow(StreamPlatform platform, QString login,
         this->setAttribute(Qt::WA_DeleteOnClose);
         this->resize(920, 556);
         this->setMinimumSize(320, 220);
+        // The chat takes its scale from this window
+        this->updateScale();
+        getSettings()->uiScale.connect(
+            [this] {
+                QMetaObject::invokeMethod(
+                    this,
+                    [this] {
+                        this->updateScale();
+                    },
+                    Qt::QueuedConnection);
+            },
+            this->signalHolder_, false);
     }
     else
     {
@@ -611,7 +625,7 @@ void StreamPlayerWindow::closeEvent(QCloseEvent *event)
 {
     this->ticker_.stop();
     this->retry_.stop();
-    QWidget::closeEvent(event);
+    BaseWidget::closeEvent(event);
 }
 
 void StreamPlayerWindow::keyPressEvent(QKeyEvent *event)
@@ -646,7 +660,24 @@ void StreamPlayerWindow::keyPressEvent(QKeyEvent *event)
         this->toggleRecording();
         return;
     }
-    QWidget::keyPressEvent(event);
+    BaseWidget::keyPressEvent(event);
+}
+
+void StreamPlayerWindow::wheelEvent(QWheelEvent *event)
+{
+    if (this->embedded_)
+    {
+        BaseWidget::wheelEvent(event);
+        return;
+    }
+    BaseWindow::zoomWithWheel(*event);
+}
+
+void StreamPlayerWindow::updateScale()
+{
+    const auto scale = getSettings()->getClampedUiScale();
+    this->setScale(scale);
+    BaseWindow::applyScaleRecursive(this, scale);
 }
 
 void StreamPlayerWindow::createPlayer()

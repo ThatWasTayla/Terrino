@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "widgets/BaseWidget.hpp"
+
 #include <QElapsedTimer>
 #include <QPointer>
 #include <QStandardPaths>
@@ -13,7 +15,6 @@
 #include <QTimer>
 #include <QUrl>
 #include <QVector>
-#include <QWidget>
 
 #include <cstdint>
 #include <memory>
@@ -41,7 +42,7 @@ enum class StreamPlatform { Twitch, Kick, YouTube, TikTok, Bilibili };
 /// A window that plays a Twitch, Kick, YouTube or TikTok stream with libmpv
 /// (libmpv-2.dll next to Terrino.exe), with a latency reducer that speeds
 /// playback up slightly while it's behind.
-class StreamPlayerWindow : public QWidget
+class StreamPlayerWindow : public BaseWidget
 {
 public:
     /// Opens (or brings forward) the player for a Twitch channel
@@ -65,6 +66,7 @@ public:
 protected:
     void closeEvent(QCloseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
 
 private:
     struct Variant {
@@ -80,6 +82,8 @@ private:
     bool embedded_ = false;
     bool active_ = true;
 
+    /// Uses the same zoom as the main window
+    void updateScale();
     void createPlayer();
     void destroyPlayer();
     void startStream();
