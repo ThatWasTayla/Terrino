@@ -8968,8 +8968,7 @@ void ChannelView::handleLinkClick(QMouseEvent *event, const Link &link,
             {
                 if (auto *review = getApp()->getAutoModReview())
                 {
-                    review->denyAndTimeout(key, direct->seconds,
-                                           u"AutoMod review"_s);
+                    review->denyAndTimeout(key, direct->seconds);
                 }
             }
             else
@@ -9201,7 +9200,7 @@ void ChannelView::showAutoModTimeoutMenu(const QString &key,
     });
     const auto addTimeout = [&](QString label, int seconds) {
         menu->addAction(std::move(label), [review, key, seconds] {
-            review->denyAndTimeout(key, seconds, u"AutoMod review"_s);
+            review->denyAndTimeout(key, seconds);
         });
     };
     addTimeout(u"30 seconds"_s, 30);
@@ -9218,7 +9217,7 @@ void ChannelView::showAutoModTimeoutMenu(const QString &key,
             14 * 24 * 60, 1, &ok);
         if (ok)
         {
-            review->denyAndTimeout(key, minutes * 60, u"AutoMod review"_s);
+            review->denyAndTimeout(key, minutes * 60);
         }
     });
 
@@ -9240,7 +9239,7 @@ bool ChannelView::banAutoModUser(QString key)
         return false;
     }
 
-    review->denyAndBan(key, u"AutoMod review"_s);
+    review->denyAndBan(key);
     return true;
 }
 

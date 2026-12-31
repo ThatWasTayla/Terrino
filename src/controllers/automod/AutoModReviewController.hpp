@@ -171,8 +171,8 @@ public:
     void approve(const QString &key);
     void deny(const QString &key);
     void denyAndTimeout(const QString &key, int durationSeconds,
-                        QString reason);
-    void denyAndBan(const QString &key, QString reason);
+                        QString reason = {});
+    void denyAndBan(const QString &key, QString reason = {});
     void retry(const QString &key);
     void ensureContext(const QString &key);
 
