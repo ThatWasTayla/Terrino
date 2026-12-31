@@ -774,7 +774,8 @@ void GeneralPage::initLayout(GeneralPageView &layout)
             return args.index >= 0 && args.index < 7 ? values[args.index] : 7;
         },
         false,
-        "Labels messages from Twitch accounts made less than this long ago. "
+        "Labels messages from Twitch accounts made less than this long ago, "
+        "and highlights them if \"New Accounts\" is on in Highlights. "
         "Account ages are looked up in channels you moderate or own.");
 
     layout.addDropdown<int>(

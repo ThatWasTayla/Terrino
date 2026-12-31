@@ -509,6 +509,38 @@ void HighlightModel::afterInit()
     setBoolItem(lowTrustRow[Column::PingPopup],
                 getSettings()->pingLowTrustHighlight.getValue(), true, false);
     this->insertCustomRow(lowTrustRow, HighlightRowIndexes::LowTrustRow);
+
+    std::vector<QStandardItem *> newAccountRow = this->createRow();
+    setBoolItem(newAccountRow[Column::Pattern],
+                getSettings()->enableNewAccountHighlight.getValue(), true,
+                false);
+    newAccountRow[Column::Pattern]->setData(
+        "New Accounts (in channels you moderate)", Qt::DisplayRole);
+    setBoolItem(newAccountRow[Column::ShowInMentions],
+                getSettings()->showNewAccountInMentions.getValue(), true,
+                false);
+    setBoolItem(newAccountRow[Column::FlashTaskbar],
+                getSettings()->enableNewAccountHighlightTaskbar.getValue(),
+                true, false);
+    setBoolItem(newAccountRow[Column::PlaySound],
+                getSettings()->enableNewAccountHighlightSound.getValue(), true,
+                false);
+    newAccountRow[Column::UseRegex]->setFlags({});
+    newAccountRow[Column::CaseSensitive]->setFlags({});
+    setFilePathItem(newAccountRow[Column::SoundPath],
+                    QUrl(getSettings()->newAccountHighlightSoundUrl.getValue()),
+                    false);
+    auto newAccountColor =
+        ColorProvider::instance().color(ColorType::NewAccountHighlight);
+    setColorItem(newAccountRow[Column::Color], *newAccountColor, false);
+    setMatchAppearanceItem(newAccountRow[Column::MatchAppearance],
+                           *newAccountColor, HighlightMatchStyle::Outline, {},
+                           false);
+    disableChannelScope(newAccountRow);
+
+    setBoolItem(newAccountRow[Column::PingPopup],
+                getSettings()->pingNewAccountHighlight.getValue(), true, false);
+    this->insertCustomRow(newAccountRow, HighlightRowIndexes::NewAccountRow);
 }
 
 void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
@@ -563,6 +595,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                     getSettings()->enableLowTrustHighlight.setValue(
                         value.toBool());
                 }
+                else if (rowIndex == HighlightRowIndexes::NewAccountRow)
+                {
+                    getSettings()->enableNewAccountHighlight.setValue(
+                        value.toBool());
+                }
                 else if (rowIndex == HighlightRowIndexes::AnnouncementRow)
                 {
                     getSettings()->enableAnnouncementHighlight.setValue(
@@ -603,6 +640,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                 else if (rowIndex == HighlightRowIndexes::LowTrustRow)
                 {
                     getSettings()->showLowTrustInMentions.setValue(
+                        value.toBool());
+                }
+                else if (rowIndex == HighlightRowIndexes::NewAccountRow)
+                {
+                    getSettings()->showNewAccountInMentions.setValue(
                         value.toBool());
                 }
             }
@@ -650,6 +692,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                     getSettings()->enableLowTrustHighlightTaskbar.setValue(
                         value.toBool());
                 }
+                else if (rowIndex == HighlightRowIndexes::NewAccountRow)
+                {
+                    getSettings()->enableNewAccountHighlightTaskbar.setValue(
+                        value.toBool());
+                }
             }
         }
         break;
@@ -695,6 +742,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                     getSettings()->enableLowTrustHighlightSound.setValue(
                         value.toBool());
                 }
+                else if (rowIndex == HighlightRowIndexes::NewAccountRow)
+                {
+                    getSettings()->enableNewAccountHighlightSound.setValue(
+                        value.toBool());
+                }
             }
         }
         break;
@@ -721,6 +773,10 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                         break;
                     case HighlightRowIndexes::LowTrustRow:
                         settings->pingLowTrustHighlight.setValue(
+                            value.toBool());
+                        break;
+                    case HighlightRowIndexes::NewAccountRow:
+                        settings->pingNewAccountHighlight.setValue(
                             value.toBool());
                         break;
                     default:
@@ -769,6 +825,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                 else if (rowIndex == HighlightRowIndexes::LowTrustRow)
                 {
                     getSettings()->lowTrustHighlightSoundUrl.setValue(
+                        value.toString());
+                }
+                else if (rowIndex == HighlightRowIndexes::NewAccountRow)
+                {
+                    getSettings()->newAccountHighlightSoundUrl.setValue(
                         value.toString());
                 }
             }
@@ -837,6 +898,11 @@ void HighlightModel::customRowSetData(const std::vector<QStandardItem *> &row,
                 {
                     setColor(getSettings()->lowTrustHighlightColor,
                              ColorType::LowTrustHighlight);
+                }
+                else if (rowIndex == HighlightRowIndexes::NewAccountRow)
+                {
+                    setColor(getSettings()->newAccountHighlightColor,
+                             ColorType::NewAccountHighlight);
                 }
             }
         }

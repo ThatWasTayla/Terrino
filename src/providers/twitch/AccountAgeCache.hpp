@@ -30,6 +30,8 @@ public:
     int ageDays(const QString &userID);
     /// The same, but without looking up unknown accounts
     int knownAgeDays(const QString &userID) const;
+    /// Whether Twitch has answered, even if only that there's no such account
+    bool isKnown(const QString &userID) const;
 
     pajlada::Signals::NoArgSignal updated;
 

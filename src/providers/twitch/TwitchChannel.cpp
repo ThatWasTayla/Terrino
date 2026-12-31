@@ -7255,10 +7255,11 @@ void TwitchChannel::notifyLowTrustMessage(const MessagePtr &message)
     // Other highlights may have put it there already
     const bool inMentions = message->flags.has(MessageFlag::Highlighted) &&
                             message->flags.has(MessageFlag::ShowInMentions);
-    if (settings->showLowTrustInMentions && !inMentions)
+    const auto mentions = getApp()->getTwitch()->getMentionsChannel();
+    if (settings->showLowTrustInMentions && !inMentions &&
+        !mentions->findMessageByID(message->id))
     {
-        getApp()->getTwitch()->getMentionsChannel()->addMessage(
-            message, MessageContext::Repost);
+        mentions->addMessage(message, MessageContext::Repost);
     }
     MessageBuilder::triggerHighlights(
         this, message,
@@ -7660,8 +7661,10 @@ void TwitchChannel::rememberIncomingRaid(const QString &sourceChannelId,
 
 void TwitchChannel::applyAccountAge(const MessagePtrMut &message) const
 {
-    if (!message || getSettings()->newAccountLabelDays <= 0 ||
-        !getSettings()->showMessageLabels || !this->hasModRights())
+    const auto *settings = getSettings();
+    if (!message || settings->newAccountLabelDays <= 0 ||
+        !(settings->showMessageLabels || settings->enableNewAccountHighlight) ||
+        !this->hasModRights())
     {
         return;
     }

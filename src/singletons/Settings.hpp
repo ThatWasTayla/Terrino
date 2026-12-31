@@ -1628,7 +1628,7 @@ public:
     BoolSetting showMessageEffects{"/terrino/look/messageEffects", true};
     /// Minutes after a raid during which its raiders are labelled, 0 = off
     IntSetting raiderLabelMinutes{"/terrino/look/raiderLabelMinutes", 15};
-    /// Label accounts younger than this many days, 0 = off
+    /// Label and highlight accounts younger than this many days, 0 = off
     IntSetting newAccountLabelDays{"/terrino/look/newAccountLabelDays", 7};
     BoolSetting enableRaiderHighlight{"/terrino/highlighting/raider/enabled",
                                       true};
@@ -1649,6 +1649,20 @@ public:
         "/terrino/highlighting/lowTrust/soundUrl", ""};
     QStringSetting lowTrustHighlightColor{
         "/terrino/highlighting/lowTrust/color", ""};
+
+    // Messages that get the new account label
+    BoolSetting enableNewAccountHighlight{
+        "/terrino/highlighting/newAccount/enabled", true};
+    BoolSetting showNewAccountInMentions{
+        "/terrino/highlighting/newAccount/showInMentions", false};
+    BoolSetting enableNewAccountHighlightSound{
+        "/terrino/highlighting/newAccount/enableSound", false};
+    BoolSetting enableNewAccountHighlightTaskbar{
+        "/terrino/highlighting/newAccount/enableTaskbarFlashing", false};
+    QStringSetting newAccountHighlightSoundUrl{
+        "/terrino/highlighting/newAccount/soundUrl", ""};
+    QStringSetting newAccountHighlightColor{
+        "/terrino/highlighting/newAccount/color", ""};
 
     // From Chillerino: a small red dot by the names of chatters who are live
     BoolSetting showLiveDotOnUsernames{"/terrino/liveDotOnUsernames", true};
@@ -1681,6 +1695,8 @@ public:
     BoolSetting pingAutomodHighlight{"/terrino/ping/highlights/automod", false};
     BoolSetting pingLowTrustHighlight{"/terrino/ping/highlights/lowTrust",
                                       false};
+    BoolSetting pingNewAccountHighlight{"/terrino/ping/highlights/newAccount",
+                                        false};
 
     /// How many firehose messages to show a second
     IntSetting firehoseMessagesPerSecond{"/terrino/firehose/perSecond", 10};

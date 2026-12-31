@@ -255,6 +255,8 @@ set(SOURCE_FILES
         controllers/highlights/HighlightResult.hpp
         controllers/highlights/HighlightWordList.cpp
         controllers/highlights/HighlightWordList.hpp
+        controllers/highlights/NewAccountHighlight.cpp
+        controllers/highlights/NewAccountHighlight.hpp
         controllers/highlights/UserHighlightModel.cpp
         controllers/highlights/UserHighlightModel.hpp
 

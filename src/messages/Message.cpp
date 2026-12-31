@@ -5,6 +5,7 @@
 #include "messages/MessageElement.hpp"
 #include "messages/MessageThread.hpp"
 #include "providers/colors/ColorProvider.hpp"
+#include "providers/twitch/AccountAgeCache.hpp"
 #include "providers/twitch/TwitchBadge.hpp"
 #include "singletons/Settings.hpp"
 #include "util/DebugCount.hpp"
@@ -75,6 +76,16 @@ Message::~Message()
     DebugCount::decrease(DebugObject::Message);
 }
 
+bool Message::isFromNewAccount() const
+{
+    if (!this->checkAccountAge)
+    {
+        return false;
+    }
+    const auto days = AccountAgeCache::instance().knownAgeDays(this->userID);
+    return days >= 0 && days < getSettings()->newAccountLabelDays;
+}
+
 ScrollbarHighlight Message::getScrollBarHighlight() const
 {
     if (this->isHiddenByClientNonce())
@@ -95,6 +106,13 @@ ScrollbarHighlight Message::getScrollBarHighlight() const
     {
         return {
             ColorProvider::instance().color(ColorType::LowTrustHighlight),
+        };
+    }
+
+    if (getSettings()->enableNewAccountHighlight && this->isFromNewAccount())
+    {
+        return {
+            ColorProvider::instance().color(ColorType::NewAccountHighlight),
         };
     }
 

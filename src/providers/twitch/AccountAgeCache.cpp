@@ -67,6 +67,11 @@ int AccountAgeCache::knownAgeDays(const QString &userID) const
     return static_cast<int>(it->daysTo(QDateTime::currentDateTimeUtc()));
 }
 
+bool AccountAgeCache::isKnown(const QString &userID) const
+{
+    return this->known_.contains(userID);
+}
+
 void AccountAgeCache::queue(const QString &userID)
 {
     if (this->asking_.contains(userID) || this->failed_.contains(userID) ||

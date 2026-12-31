@@ -1906,20 +1906,14 @@ ChannelView::ChannelView(InternalCtor /*tag*/, QWidget *parent, Split *split,
             }
         });
 
-    // From Chillerino: label messages of accounts that turn out to be new
+    // From Chillerino: label (and highlight) messages of accounts that turn out
+    // to be new
     this->signalHolder_.managedConnect(
         AccountAgeCache::instance().updated, [this] {
             bool changed = false;
             for (const auto &layout : this->getMessagesSnapshot())
             {
-                const auto *message = layout->getMessage();
-                if (!message->checkAccountAge)
-                {
-                    continue;
-                }
-                const auto days =
-                    AccountAgeCache::instance().knownAgeDays(message->userID);
-                if (days >= 0 && days < getSettings()->newAccountLabelDays)
+                if (layout->getMessage()->isFromNewAccount())
                 {
                     layout->flags.set(MessageLayoutFlag::RequiresLayout);
                     changed = true;
@@ -1927,6 +1921,7 @@ ChannelView::ChannelView(InternalCtor /*tag*/, QWidget *parent, Split *split,
             }
             if (changed)
             {
+                this->refreshScrollbarHighlights();
                 this->queueLayout();
             }
         });

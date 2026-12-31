@@ -10,6 +10,7 @@
 #include "common/Literals.hpp"
 #include "common/QLogging.hpp"
 #include "controllers/accounts/AccountController.hpp"
+#include "controllers/highlights/NewAccountHighlight.hpp"
 #include "controllers/ignores/IgnoreController.hpp"
 #include "controllers/recording/ChatRecordingMessage.hpp"
 #include "messages/Link.hpp"
@@ -1501,6 +1502,7 @@ void IrcMessageHandler::addMessage(Communi::IrcMessage *message,
                 {
                     chan->notifyLowTrustMessage(msg);
                 }
+                alertForNewAccount(*chan, msg);
             });
         chan->addRecentChatter(msg->displayName);
         if (&sink == static_cast<MessageSink *>(chan) ||

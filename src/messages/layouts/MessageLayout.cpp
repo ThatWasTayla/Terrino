@@ -660,19 +660,15 @@ void MessageLayout::addLabels(MessageLayoutContainer &container) const
                             QColor(0x00, 0xc8, 0xaf));
     }
 
-    if (this->message_->checkAccountAge)
+    if (this->message_->isFromNewAccount())
     {
         const auto days =
             AccountAgeCache::instance().knownAgeDays(this->message_->userID);
-        if (days >= 0 && days < getSettings()->newAccountLabelDays)
-        {
-            labels.emplace_back(
-                days == 0 ? u"\u2691 New account \u00B7 made today"_s
-                : days == 1
-                    ? u"\u2691 New account \u00B7 1 day old"_s
-                    : u"\u2691 New account \u00B7 %1 days old"_s.arg(days),
-                QColor(0xff, 0x8c, 0x1a));
-        }
+        labels.emplace_back(
+            days == 0   ? u"\u2691 New account \u00B7 made today"_s
+            : days == 1 ? u"\u2691 New account \u00B7 1 day old"_s
+                        : u"\u2691 New account \u00B7 %1 days old"_s.arg(days),
+            *colors.color(ColorType::NewAccountHighlight));
     }
 
     if (labels.empty())
@@ -1045,6 +1041,14 @@ void MessageLayout::updateBuffer(QPixmap *buffer,
             backgroundColor = applyHighlight(
                 backgroundColor,
                 *ctx.colorProvider.color(ColorType::LowTrustHighlight),
+                ctx.highlightOpacityAdjustment);
+        }
+        else if (getSettings()->enableNewAccountHighlight &&
+                 this->message_->isFromNewAccount())
+        {
+            backgroundColor = applyHighlight(
+                backgroundColor,
+                *ctx.colorProvider.color(ColorType::NewAccountHighlight),
                 ctx.highlightOpacityAdjustment);
         }
         else if (this->message_->flags.hasAny(

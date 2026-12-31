@@ -150,6 +150,10 @@ void ColorProvider::initTypeColorMap()
               getSettings()->lowTrustHighlightColor,
               HighlightPhrase::FALLBACK_LOW_TRUST_HIGHLIGHT_COLOR);
 
+    initColor(ColorType::NewAccountHighlight,
+              getSettings()->newAccountHighlightColor,
+              HighlightPhrase::FALLBACK_NEW_ACCOUNT_HIGHLIGHT_COLOR);
+
     initColor(ColorType::RaiderHighlight, getSettings()->raiderHighlightColor,
               HighlightPhrase::FALLBACK_RAIDER_HIGHLIGHT_COLOR);
 

@@ -33,6 +33,8 @@ enum class ColorType {
     /// Raid notices and messages from raiders
     RaiderHighlight,
     LowTrustHighlight,
+    /// Messages from Twitch accounts made recently
+    NewAccountHighlight,
 };
 
 ColorType colorTypeFromHelixAnnouncementColor(

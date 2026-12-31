@@ -139,6 +139,9 @@ struct Message {
     bool emoteOnly = false;
 
     ScrollbarHighlight getScrollBarHighlight() const;
+    /// Whether the sender's account is known to be younger than the "New
+    /// account label" setting. Can turn true after the message was shown.
+    bool isFromNewAccount() const;
     bool isHiddenByClientNonce() const;
     bool usesTwitchGigantifyPresentation() const;
 
@@ -152,7 +155,8 @@ struct Message {
     QString sharedChatSourceId;
     /// The channel a raider came from
     QString raidSourceName;
-    /// Label the message if the sender's account turns out to be new
+    /// Label and highlight the message if the sender's account turns out to be
+    /// new
     bool checkAccountAge = false;
     /// Twitch's bits message effect: "simmer" (Emote Party),
     /// "rainbow-eclipse" or "cosmic-abyss"
