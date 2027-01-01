@@ -157,10 +157,21 @@ public:
     void setFrameCacheLifetime(std::chrono::milliseconds lifetime);
 
     bool usesOwnAnimationTimer() const;
+
+    /// Goes up when this image loaded, failed to load or is worth another try,
+    /// so whatever showed it has to be laid out and drawn again
+    uint32_t stateRevision() const;
+    /// Goes up when any image's stateRevision does
+    static uint32_t latestStateRevision();
+
     bool operator==(const Image &image) = delete;
     bool operator!=(const Image &image) = delete;
 
 private:
+    /// Tells an ImageUseRecorder about this image if it can still change
+    void recordUse() const;
+    void stateChanged();
+
     static ImagePtr fromUrlCached(const Url &url, qreal scale,
                                   QSize expectedSize,
                                   std::optional<uint16_t> autoScale,
@@ -221,6 +232,7 @@ private:
     std::atomic<int> retryCount_{0};
     mutable std::chrono::time_point<std::chrono::steady_clock> lastUsed_;
 
+    uint32_t stateRevision_ = 0;
     QString failureReason_;
     std::unique_ptr<detail::Frames> frames_;
     std::unique_ptr<detail::StreamingGif> streamingGifPlayer_;
@@ -230,6 +242,37 @@ private:
     friend void detail::assignFrames(
         std::weak_ptr<Image>, QList<detail::Frame>, std::uint64_t,
         std::shared_ptr<detail::PickerImageReservation>);
+};
+
+/// An image that was used before it was loaded, and its state at the time
+struct PendingImage {
+    ImagePtr image;
+    uint32_t stateRevision;
+};
+
+/// While this exists, images that are used but aren't loaded yet are added to
+/// `images`. Something that shows images can then tell if one that it needs has
+/// loaded, rather than starting over whenever any image loads.
+/// Only used on the GUI thread
+class ImageUseRecorder
+{
+public:
+    explicit ImageUseRecorder(std::vector<PendingImage> &images);
+    ~ImageUseRecorder();
+
+    ImageUseRecorder(const ImageUseRecorder &) = delete;
+    ImageUseRecorder &operator=(const ImageUseRecorder &) = delete;
+    ImageUseRecorder(ImageUseRecorder &&) = delete;
+    ImageUseRecorder &operator=(ImageUseRecorder &&) = delete;
+
+private:
+    friend class Image;
+
+    // Images are also made on other threads
+    static thread_local ImageUseRecorder *current;
+
+    std::vector<PendingImage> &images_;
+    ImageUseRecorder *previous_;
 };
 
 ImagePtr getEmptyImagePtr();
@@ -274,6 +317,7 @@ private:
     bool enforceBudget(int64_t maxBytes, int64_t targetBytes);
 
     bool budgetCheckQueued_ = false;
+    bool evictionUnfinished_ = false;
     QTimer *streamingGifTimer_ = nullptr;
     std::map<Image *, std::weak_ptr<Image>> streamingGifs_;
 };

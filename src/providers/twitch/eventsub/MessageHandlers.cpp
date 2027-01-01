@@ -30,8 +30,7 @@ void handleModerateMessage(
             time);
         if (getSettings()->hideModerated)
         {
-
-            getApp()->getWindows()->forceLayoutChannelViews();
+            getApp()->getWindows()->layoutChannelViews();
         }
     });
 }

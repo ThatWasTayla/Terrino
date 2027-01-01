@@ -562,47 +562,93 @@ QImage boxBlurPass(const QImage &source, int radius, bool horizontal)
     return output;
 }
 
-void boxBlurAlphaPass(const std::vector<uint16_t> &source,
-                      std::vector<uint16_t> &output, int width, int height,
-                      int radius, bool horizontal)
+/// Divides by the size of a blur window. The result is exact for the sums that a
+/// blur makes: up to 65535 for each of up to 255 pixels
+class WindowDivider
 {
-    if (radius <= 0)
+public:
+    explicit WindowDivider(int window)
+        : factor_((uint64_t(1) << SHIFT) / uint64_t(window) + 1)
     {
-        output = source;
-        return;
     }
 
-    const int window = radius * 2 + 1;
-    const int major = horizontal ? height : width;
-    const int minor = horizontal ? width : height;
-
-    for (int line = 0; line < major; ++line)
+    uint16_t operator()(uint32_t sum) const
     {
-        qint64 alphaSum = 0;
-        const auto alphaAt = [&](int position) {
-            const int x =
-                horizontal ? std::clamp(position, 0, width - 1) : line;
-            const int y =
-                horizontal ? line : std::clamp(position, 0, height - 1);
-            return source[size_t(y) * size_t(width) + size_t(x)];
-        };
-        for (int offset = -radius; offset <= radius; ++offset)
-        {
-            alphaSum += alphaAt(offset);
-        }
-        for (int position = 0; position < minor; ++position)
-        {
-            const int x = horizontal ? position : line;
-            const int y = horizontal ? line : position;
-            output[size_t(y) * size_t(width) + size_t(x)] =
-                uint16_t(alphaSum / window);
+        return uint16_t((uint64_t(sum) * this->factor_) >> SHIFT);
+    }
 
-            alphaSum +=
-                alphaAt(position + radius + 1) - alphaAt(position - radius);
+private:
+    static constexpr int SHIFT = 38;
+
+    uint64_t factor_;
+};
+
+void boxBlurRows(const std::vector<uint16_t> &source,
+                 std::vector<uint16_t> &output, int width, int height,
+                 int radius)
+{
+    const WindowDivider divide(radius * 2 + 1);
+    // The row with its first and last pixel repeated on both sides
+    std::vector<uint16_t> padded(size_t(width) + size_t(radius) * 2 + 1);
+
+    for (int y = 0; y < height; ++y)
+    {
+        const auto *in = source.data() + size_t(y) * size_t(width);
+        auto *out = output.data() + size_t(y) * size_t(width);
+        std::fill_n(padded.begin(), radius, in[0]);
+        std::copy_n(in, width, padded.begin() + radius);
+        std::fill(padded.begin() + radius + width, padded.end(), in[width - 1]);
+
+        uint32_t sum = 0;
+        for (int x = 0; x <= radius * 2; ++x)
+        {
+            sum += padded[size_t(x)];
+        }
+        const auto *leaving = padded.data();
+        const auto *entering = padded.data() + radius * 2 + 1;
+        for (int x = 0; x < width; ++x)
+        {
+            out[x] = divide(sum);
+            sum += entering[x];
+            sum -= leaving[x];
         }
     }
 }
 
+/// Goes through the image row by row, which is much faster than column by
+/// column
+void boxBlurColumns(const std::vector<uint16_t> &source,
+                    std::vector<uint16_t> &output, int width, int height,
+                    int radius)
+{
+    const WindowDivider divide(radius * 2 + 1);
+    const auto rowAt = [&](int y) {
+        return source.data() +
+               size_t(std::clamp(y, 0, height - 1)) * size_t(width);
+    };
+
+    std::vector<uint32_t> sums(size_t(width), 0);
+    for (int y = -radius; y <= radius; ++y)
+    {
+        const auto *row = rowAt(y);
+        for (int x = 0; x < width; ++x)
+        {
+            sums[size_t(x)] += row[x];
+        }
+    }
+    for (int y = 0; y < height; ++y)
+    {
+        auto *out = output.data() + size_t(y) * size_t(width);
+        const auto *entering = rowAt(y + radius + 1);
+        const auto *leaving = rowAt(y - radius);
+        for (int x = 0; x < width; ++x)
+        {
+            const auto sum = sums[size_t(x)];
+            out[x] = divide(sum);
+            sums[size_t(x)] = sum + entering[x] - leaving[x];
+        }
+    }
+}
 }
 
 QImage loadThemeWallpaper(const QString &source, int maxDimension)
@@ -721,8 +767,16 @@ QImage blurThemeShadow(QImage image, int radius)
         {
             continue;
         }
-        boxBlurAlphaPass(alphaMask, scratch, width, height, passRadius, true);
-        boxBlurAlphaPass(scratch, alphaMask, width, height, passRadius, false);
+        boxBlurRows(alphaMask, scratch, width, height, passRadius);
+        boxBlurColumns(scratch, alphaMask, width, height, passRadius);
+    }
+
+    std::array<QRgb, 256> pixels{};
+    for (size_t alpha = 0; alpha < pixels.size(); ++alpha)
+    {
+        pixels[alpha] =
+            qPremultiply(qRgba(shadowColor.red(), shadowColor.green(),
+                               shadowColor.blue(), int(alpha)));
     }
 
     QImage blurred(image.size(), QImage::Format_ARGB32_Premultiplied);
@@ -730,12 +784,10 @@ QImage blurThemeShadow(QImage image, int radius)
     for (int y = 0; y < height; ++y)
     {
         auto *line = reinterpret_cast<QRgb *>(blurred.scanLine(y));
+        const auto *alphas = alphaMask.data() + size_t(y) * size_t(width);
         for (int x = 0; x < width; ++x)
         {
-            const auto alpha =
-                (alphaMask[size_t(y) * size_t(width) + size_t(x)] + 128) / 257;
-            line[x] = qPremultiply(qRgba(shadowColor.red(), shadowColor.green(),
-                                         shadowColor.blue(), alpha));
+            line[x] = pixels[(uint32_t(alphas[x]) + 128) / 257];
         }
     }
     return blurred;

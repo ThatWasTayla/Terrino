@@ -6,6 +6,7 @@
 
 #include "common/Common.hpp"
 #include "common/FlagsEnum.hpp"
+#include "messages/Image.hpp"
 #include "messages/layouts/MessageLayoutContainer.hpp"
 
 #include <QPixmap>
@@ -15,6 +16,7 @@
 #include <cinttypes>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace chatterino {
 
@@ -122,6 +124,10 @@ private:
     uint32_t lastCharacterIndex_ = 0;
     int currentLayoutWidth_ = -1;
     int layoutState_ = -1;
+    /// Images that weren't loaded when this was laid out or drawn
+    std::vector<PendingImage> pendingImages_;
+    uint32_t imageState_ = 0;
+    bool wasDisabled_ = false;
     float scale_ = -1;
     float imageScale_ = -1.F;
     float emoteScale_ = -1.F;

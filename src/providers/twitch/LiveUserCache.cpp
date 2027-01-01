@@ -19,6 +19,9 @@ constexpr int BATCH_SIZE = 20;
 // At most this many requests at once; the rest wait for the next round
 constexpr int BATCHES_PER_ROUND = 3;
 constexpr int ROUND_DELAY_MS = 1500;
+// In very fast chats more people talk than we can ask about. Whoever waited
+// longest has scrolled away, and is asked about when they show up again
+constexpr int MAX_PENDING = 10 * BATCH_SIZE * BATCHES_PER_ROUND;
 
 }  // namespace
 
@@ -53,11 +56,16 @@ bool LiveUserCache::isKnown(const QString &login) const
 
 void LiveUserCache::queue(const QString &login)
 {
-    if (this->pending_.contains(login) || this->asking_.contains(login))
+    if (this->pendingSet_.contains(login) || this->asking_.contains(login))
     {
         return;
     }
     this->pending_.append(login);
+    this->pendingSet_.insert(login);
+    if (this->pending_.size() > MAX_PENDING)
+    {
+        this->pendingSet_.remove(this->pending_.takeFirst());
+    }
     if (!this->scheduled_)
     {
         this->scheduled_ = true;
@@ -77,6 +85,7 @@ void LiveUserCache::fetch()
         this->pending_.remove(0, batch.size());
         for (const auto &login : batch)
         {
+            this->pendingSet_.remove(login);
             this->asking_.insert(login);
         }
         getHelix()->fetchStreams(

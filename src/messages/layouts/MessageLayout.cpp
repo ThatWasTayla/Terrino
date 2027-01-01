@@ -243,6 +243,21 @@ bool MessageLayout::layoutImpl(const MessageLayoutContext &ctx,
         this->layoutState_ = layoutGeneration;
     }
 
+    // An image in this message has loaded
+    if (this->imageState_ != Image::latestStateRevision())
+    {
+        this->imageState_ = Image::latestStateRevision();
+        layoutRequired |=
+            std::ranges::any_of(this->pendingImages_, [](const auto &pending) {
+                return pending.image->stateRevision() != pending.stateRevision;
+            });
+    }
+
+    // Moderated messages can be hidden
+    const bool disabled = this->message_->flags.has(MessageFlag::Disabled);
+    layoutRequired |= this->wasDisabled_ != disabled;
+    this->wasDisabled_ = disabled;
+
     layoutRequired |= this->currentWordFlags_ != ctx.flags;
     this->currentWordFlags_ = ctx.flags;
 
@@ -309,7 +324,11 @@ bool MessageLayout::layoutImpl(const MessageLayoutContext &ctx,
     }
 
     qreal oldHeight = this->height_;
-    this->actuallyLayout(ctx);
+    this->pendingImages_.clear();
+    {
+        ImageUseRecorder recorder(this->pendingImages_);
+        this->actuallyLayout(ctx);
+    }
     if (widthChanged || this->height_ != oldHeight)
     {
         this->deleteBuffer();
@@ -805,6 +824,7 @@ MessagePaintResult MessageLayout::paint(const MessagePaintContext &ctx)
         return result;
     }
     auto &container = *this->container_;
+    const ImageUseRecorder recorder(this->pendingImages_);
 
     QPixmap *pixmap = this->ensureBuffer(ctx.painter, ctx.canvasWidth,
                                          ctx.messageColors.hasTransparency);

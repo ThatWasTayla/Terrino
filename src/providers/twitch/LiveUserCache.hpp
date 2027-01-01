@@ -44,6 +44,8 @@ private:
 
     QHash<QString, Status> known_;
     QStringList pending_;
+    /// The same names, to look them up quickly while painting
+    QSet<QString> pendingSet_;
     QSet<QString> asking_;
     bool scheduled_ = false;
 };

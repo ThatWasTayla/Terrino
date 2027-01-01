@@ -728,9 +728,7 @@ void IrcMessageHandler::handleClearChatMessage(Communi::IrcMessage *message)
 
     if (getSettings()->hideModerated)
     {
-        // XXX: This is expensive. We could use a layout request if the layout
-        //      would store the previous message flags.
-        getApp()->getWindows()->forceLayoutChannelViews();
+        getApp()->getWindows()->layoutChannelViews();
     }
 }
 
@@ -788,9 +786,7 @@ void IrcMessageHandler::handleClearMessageMessage(Communi::IrcMessage *message)
 
     if (getSettings()->hideModerated && !tags.has("historical"))
     {
-        // XXX: This is expensive. We could use a layout request if the layout
-        //      would store the previous message flags.
-        getApp()->getWindows()->forceLayoutChannelViews();
+        getApp()->getWindows()->layoutChannelViews();
     }
 }
 

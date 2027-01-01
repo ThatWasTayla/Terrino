@@ -6242,7 +6242,17 @@ void ChannelView::paintEvent(QPaintEvent *event)
 
     QPainter painter(this);
 
-    const bool rounded = this->ensureChatFramePaths();
+    // The rounded corners and border are slow to draw. Most repaints are for
+    // animated emotes, which don't touch them
+    bool rounded = this->ensureChatFramePaths();
+    if (rounded)
+    {
+        const int frame = static_cast<int>(std::ceil(
+            std::max(this->chatFramePathRadius_, this->chatFramePathWidth_)));
+        rounded = !this->rect()
+                       .adjusted(frame, frame, -frame, -frame)
+                       .contains(event->region().boundingRect());
+    }
     if (rounded)
     {
         painter.save();
@@ -6307,9 +6317,8 @@ void ChannelView::paintEvent(QPaintEvent *event)
     if (rounded)
     {
         painter.restore();
+        this->paintChatFrame(painter);
     }
-
-    this->paintChatFrame(painter);
 }
 
 // if overlays is false then it draws the message, if true then it draws things

@@ -39,6 +39,7 @@
 #include <cmath>
 #include <deque>
 #include <functional>
+#include <utility>
 
 const auto IMAGE_POOL_CLEANUP_INTERVAL = std::chrono::minutes(1);
 
@@ -47,6 +48,10 @@ const auto IMAGE_POOL_IMAGE_LIFETIME = std::chrono::minutes(10);
 constexpr int64_t IMAGE_POOL_MAX_BYTES = 256LL * 1024 * 1024;
 constexpr int64_t IMAGE_POOL_TARGET_BYTES = 192LL * 1024 * 1024;
 constexpr auto IMAGE_POOL_ACTIVE_IMAGE_GRACE = std::chrono::seconds(5);
+/// Freeing many big animations takes long enough to be seen as a pause in chat,
+/// so it's done a bit at a time
+constexpr auto IMAGE_POOL_MAX_FREE_TIME = std::chrono::milliseconds(4);
+constexpr auto IMAGE_POOL_FREE_PAUSE = std::chrono::milliseconds(20);
 constexpr auto STREAMING_GIF_RECENT_PAINT = std::chrono::seconds(2);
 
 namespace {
@@ -148,7 +153,8 @@ void queueImageLayoutInvalidation()
             queued = false;
             if (auto *app = tryGetApp(); app && app->getWindows())
             {
-                app->getWindows()->forceLayoutChannelViews();
+                // Only messages with the loaded images are laid out again
+                app->getWindows()->layoutChannelViews();
             }
         },
         Qt::QueuedConnection);
@@ -470,7 +476,7 @@ void assignFrames(std::weak_ptr<Image> weak, QList<Frame> parsed,
         ImageExpirationPool::instance().requestBudgetCheck();
 #endif
 
-        queueImageLayoutInvalidation();
+        shared->stateChanged();
     };
 
     runInGuiThread(std::move(cb));
@@ -878,6 +884,63 @@ void Image::setPixmap(const QPixmap &pixmap)
     }
 }
 
+thread_local ImageUseRecorder *ImageUseRecorder::current = nullptr;
+
+ImageUseRecorder::ImageUseRecorder(std::vector<PendingImage> &images)
+    : images_(images)
+    , previous_(std::exchange(current, this))
+{
+    assertInGuiThread();
+}
+
+ImageUseRecorder::~ImageUseRecorder()
+{
+    current = this->previous_;
+}
+
+namespace {
+
+uint32_t latestImageStateRevision = 0;
+
+}  // namespace
+
+uint32_t Image::stateRevision() const
+{
+    return this->stateRevision_;
+}
+
+uint32_t Image::latestStateRevision()
+{
+    return latestImageStateRevision;
+}
+
+void Image::stateChanged()
+{
+    assertInGuiThread();
+    ++this->stateRevision_;
+    ++latestImageStateRevision;
+    queueImageLayoutInvalidation();
+}
+
+void Image::recordUse() const
+{
+    auto *recorder = ImageUseRecorder::current;
+    if (recorder == nullptr || this->url_.string.isEmpty() ||
+        (this->frames_ && !this->frames_->empty()))
+    {
+        return;
+    }
+    auto &images = recorder->images_;
+    if (std::ranges::any_of(images, [this](const auto &pending) {
+            return pending.image.get() == this;
+        }))
+    {
+        return;
+    }
+    images.push_back(
+        {const_cast<Image *>(this)->shared_from_this(), this->stateRevision_});
+}
+
 const Url &Image::url() const
 {
     return this->url_;
@@ -886,6 +949,7 @@ const Url &Image::url() const
 bool Image::loaded() const
 {
     assertInGuiThread();
+    this->recordUse();
 
     if (this->streamingGifPlayer_)
     {
@@ -903,6 +967,7 @@ bool Image::loaded() const
 std::optional<QPixmap> Image::pixmapOrLoad() const
 {
     assertInGuiThread();
+    this->recordUse();
 
     this->lastUsed_ = std::chrono::steady_clock::now();
 
@@ -1051,6 +1116,7 @@ void Image::setFrameCacheLifetime(std::chrono::milliseconds lifetime)
 std::optional<QPixmap> Image::firstPixmapOrLoad() const
 {
     assertInGuiThread();
+    this->recordUse();
 
     this->lastUsed_ = std::chrono::steady_clock::now();
     this->load();
@@ -1073,6 +1139,7 @@ std::optional<QPixmap> Image::firstPixmapOrLoad() const
 void Image::load() const
 {
     assertInGuiThread();
+    this->recordUse();
 
     if (this->shouldLoad_)
     {
@@ -1133,18 +1200,21 @@ qreal Image::scale() const
 
 bool Image::isEmpty() const
 {
+    this->recordUse();
     return this->empty_;
 }
 
 const QString &Image::failureReason() const
 {
     assertInGuiThread();
+    this->recordUse();
     return this->failureReason_;
 }
 
 bool Image::animated() const
 {
     assertInGuiThread();
+    this->recordUse();
     return this->animated_;
 }
 
@@ -1157,6 +1227,7 @@ bool Image::usesOwnAnimationTimer() const
 int Image::width() const
 {
     assertInGuiThread();
+    this->recordUse();
 
     if (this->streamingGifPlayer_)
     {
@@ -1185,6 +1256,7 @@ int Image::width() const
 int Image::height() const
 {
     assertInGuiThread();
+    this->recordUse();
 
     if (this->streamingGifPlayer_)
     {
@@ -1213,6 +1285,7 @@ int Image::height() const
 QSizeF Image::size() const
 {
     assertInGuiThread();
+    this->recordUse();
 
     if (this->streamingGifPlayer_)
     {
@@ -1332,7 +1405,7 @@ void Image::failStreamingGif(QString reason, std::uint64_t loadGeneration)
     this->empty_ = true;
     this->shouldLoad_ = false;
     this->animated_ = false;
-    queueImageLayoutInvalidation();
+    this->stateChanged();
 }
 
 void Image::initializeStreamingGif(QByteArray data,
@@ -1398,7 +1471,7 @@ void Image::initializeStreamingGif(QByteArray data,
             }
             if (firstFrame || animationChanged)
             {
-                queueImageLayoutInvalidation();
+                image->stateChanged();
             }
             else if (auto *app = tryGetApp(); app && app->getWindows())
             {
@@ -1502,7 +1575,7 @@ void Image::actuallyLoad(bool gifFallback)
                         image->shouldLoad_ = true;
                         image->retryCount_.store(0, std::memory_order_relaxed);
                         image->failureReason_.clear();
-                        queueImageLayoutInvalidation();
+                        image->stateChanged();
                     });
             }
         });
@@ -2068,6 +2141,15 @@ void ImageExpirationPool::freeOld()
                       IMAGE_POOL_IMAGE_LIFETIME);
         if (diff > lifetime)
         {
+            // Always free at least one, so that every round makes progress
+            if (numExpired > 0 && std::chrono::steady_clock::now() - now >
+                                      IMAGE_POOL_MAX_FREE_TIME)
+            {
+                QTimer::singleShot(IMAGE_POOL_FREE_PAUSE, [this] {
+                    this->freeOld();
+                });
+                break;
+            }
             ++numExpired;
             releasedBytes += img->residentMemoryUsage();
             img->expireFrames();
@@ -2113,7 +2195,18 @@ void ImageExpirationPool::requestBudgetCheck(bool force)
 void ImageExpirationPool::runBudgetCheck()
 {
     assertInGuiThread();
-    if (this->enforceBudget(IMAGE_POOL_MAX_BYTES, IMAGE_POOL_TARGET_BYTES))
+    const bool overBudget =
+        this->enforceBudget(this->evictionUnfinished_ ? IMAGE_POOL_TARGET_BYTES
+                                                      : IMAGE_POOL_MAX_BYTES,
+                            IMAGE_POOL_TARGET_BYTES);
+    if (this->evictionUnfinished_)
+    {
+        QTimer::singleShot(IMAGE_POOL_FREE_PAUSE, [this] {
+            this->runBudgetCheck();
+        });
+        return;
+    }
+    if (overBudget)
     {
         QTimer::singleShot(IMAGE_POOL_ACTIVE_IMAGE_GRACE, [this] {
             this->runBudgetCheck();
@@ -2128,6 +2221,7 @@ bool ImageExpirationPool::enforceBudget(int64_t maxBytes, int64_t targetBytes)
 {
     assertInGuiThread();
     assert(targetBytes <= maxBytes);
+    this->evictionUnfinished_ = false;
 
     struct Candidate {
         ImagePtr image;
@@ -2172,6 +2266,13 @@ bool ImageExpirationPool::enforceBudget(int64_t maxBytes, int64_t targetBytes)
     {
         if (totalBytes <= targetBytes)
         {
+            break;
+        }
+        // Always free at least one, so that every round makes progress
+        if (evicted > 0 &&
+            std::chrono::steady_clock::now() - now > IMAGE_POOL_MAX_FREE_TIME)
+        {
+            this->evictionUnfinished_ = true;
             break;
         }
 
