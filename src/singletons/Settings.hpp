@@ -51,6 +51,7 @@ class Modes;
 
 inline constexpr int MIN_SCROLLBACK_LIMIT = 100;
 inline constexpr int MAX_SCROLLBACK_LIMIT = 100'000;
+inline constexpr int MAX_MESSAGE_HISTORY_LIMIT = 2000;
 
 [[nodiscard]] inline size_t sanitizeScrollbackLimit(int value) noexcept
 {

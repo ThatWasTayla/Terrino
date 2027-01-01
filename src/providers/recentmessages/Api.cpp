@@ -58,10 +58,19 @@ const std::vector<Provider> &providers()
 
 namespace {
 
+// Robotty and Zneix return at most 800 to 900 messages, whatever the limit.
+// The others continue with older messages from public chat logs.
+constexpr int SHORT_HISTORY_LIMIT = 800;
+
 constexpr int PROVIDER_TIMEOUT_MS = 5000;
 constexpr qsizetype MAX_PROVIDER_RESPONSE_BYTES = 16 * 1024 * 1024;
 
-std::vector<Provider> orderedProviders()
+bool hasLongHistory(const Provider &provider)
+{
+    return provider.id == u"lilb" || provider.id == u"zonian";
+}
+
+std::vector<Provider> orderedProviders(int limit)
 {
     auto ordered = providers();
     const auto preferred =
@@ -73,6 +82,10 @@ std::vector<Provider> orderedProviders()
     if (preferredIt != ordered.end())
     {
         std::rotate(ordered.begin(), preferredIt, preferredIt + 1);
+    }
+    if (limit > SHORT_HISTORY_LIMIT)
+    {
+        std::ranges::stable_partition(ordered, hasLongHistory);
     }
     return ordered;
 }
@@ -325,7 +338,7 @@ void load(
         request->limit = limit;
         request->after = after;
         request->before = before;
-        request->providerQueue = orderedProviders();
+        request->providerQueue = orderedProviders(limit);
         request->tryNextProvider();
     });
 }

@@ -2372,7 +2372,8 @@ MoltorinoPage::MoltorinoPage()
                             recentMessageProviderItems())
         ->setTooltip(
             "Try this service first when loading recent Twitch messages. "
-            "Terrino tries the other services once if it is unavailable.")
+            "Terrino tries the other services once if it is unavailable.\nTo "
+            "load more than 800 messages, lilb and Zonian are tried first.")
         ->addTo(*view);
 
     SettingWidget::checkbox("Send activity heartbeats",

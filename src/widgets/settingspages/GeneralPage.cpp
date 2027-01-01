@@ -1960,10 +1960,25 @@ void GeneralPage::initLayout(GeneralPageView &layout)
                             s.twitchMessageHistoryLimit,
                             {
                                 .min = 10,
-                                .max = 800,
+                                .max = MAX_MESSAGE_HISTORY_LIMIT,
                                 .singleStep = 10,
                             })
+        ->setTooltip(
+            "Above 800, Terrino tries lilb and Zonian before your preferred "
+            "message history service, because the others can't return that "
+            "many. Small channels may have less history.\nThe split message "
+            "scrollback limit is raised to match if it's lower.")
         ->addTo(layout);
+
+    // Otherwise splits would throw away part of the loaded history
+    s.twitchMessageHistoryLimit.connect(
+        [&s](int limit) {
+            if (s.scrollbackSplitLimit.getValue() < limit)
+            {
+                s.scrollbackSplitLimit = limit;
+            }
+        },
+        this->managedConnections_, false);
 
     SettingWidget::intInput("Split message scrollback limit (requires restart)",
                             s.scrollbackSplitLimit,
